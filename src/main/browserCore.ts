@@ -418,9 +418,10 @@ export function setSidebarPeek(windowId: WindowId, isPeeking: boolean): void {
     peekingWindowIds.delete(windowId);
   }
   updateAllWindowButtons();
-  // The page slides aside (and back) together with the sidebar sliding in.
+  // The page slides aside (and back) together with the sidebar sliding in, and the card's toolbar with it: the
+  // sidebar page hears of the peek first, so both start in the same frame.
+  pushRuntimeNow();
   relayoutWindow(windowId, true);
-  scheduleRuntimePush();
 }
 
 /**
@@ -438,9 +439,10 @@ export function setToolbarPeek(windowId: WindowId, isPeeking: boolean): void {
   } else {
     toolbarPeekingWindowIds.delete(windowId);
   }
-  // The page slides down (and back up) together with the toolbar sliding in.
+  // The page slides down (and back up) together with the toolbar sliding in; the sidebar page, which draws the
+  // toolbar, hears of it first, as with the sidebar's peek.
+  pushRuntimeNow();
   relayoutWindow(windowId, true);
-  scheduleRuntimePush();
 }
 
 /**
@@ -791,13 +793,23 @@ export function scheduleRuntimePush(): void {
   if (runtimePushTimer !== null) {
     return;
   }
-  runtimePushTimer = setTimeout(() => {
+  runtimePushTimer = setTimeout(pushRuntimeNow, RUNTIME_PUSH_DELAY_MS);
+}
+
+/**
+ * Sends the runtime facts to every sidebar at once (a waiting push goes with it). For the peeks: the sidebar page
+ * slides its card and toolbar while main glides the page view, so they must start together; 50 ms late, the toolbar
+ * trailed the page by up to 116 pt (the user's recording, 2026-11-29).
+ */
+function pushRuntimeNow(): void {
+  if (runtimePushTimer !== null) {
+    clearTimeout(runtimePushTimer);
     runtimePushTimer = null;
-    for (const { windowId, window } of listMainWindows()) {
-      updateWindowButtons(windowId, window);
-      sendToSidebar(window, IPC_CHANNELS.runtimeChanged, collectRuntimeState(windowId));
-    }
-  }, RUNTIME_PUSH_DELAY_MS);
+  }
+  for (const { windowId, window } of listMainWindows()) {
+    updateWindowButtons(windowId, window);
+    sendToSidebar(window, IPC_CHANNELS.runtimeChanged, collectRuntimeState(windowId));
+  }
 }
 
 /** Whether each window shows its traffic lights now, so they are only touched when that changes. */
