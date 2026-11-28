@@ -518,7 +518,11 @@ Stock Electron answered a page's request for "com.widevine.alpha" with NotSuppor
       build; the hardened build needed `disable-library-validation` on the plain Bow Helper
 - [x] Packaging: castLabs' download mirror and checksums, no asar integrity digest; check-package asserts the
       packaged Electron is castLabs' with its signature file
-- [ ] The user tries F1 TV live in a test run (castLabs' development VMP signature only)
+- [x] The user tried F1 TV live in a test run: the error went from TM307 to TM5000. F1 TV picks Widevine for Bow (its
+      player checks for "Chrome" in the user agent), sends the stream and its licence URL, and its player (Tiledmedia's,
+      WebAssembly in a worker, so its requests are not in the page's network log) asks KeyOS for the licence, which
+      answers 403 ACN_4002 "Widevine license generation failed (DEVELOPMENT_CERTIFICATE_NOT_ALLOWED)": production
+      licence servers refuse castLabs' development VMP signature. TM5000 is the player's SDK_GENERIC_ERROR.
 - [ ] Production VMP signature with castLabs EVS: the user installs `castlabs-evs` (pip) and signs up with their own
       account; then `python3 -m castlabs_evs.vmp sign-pkg release/Bow-darwin-arm64` in packaging, after the packager
       and before Apple's signature (so the packager's own signing moves after it), checked with `verify-pkg`

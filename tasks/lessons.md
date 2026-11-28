@@ -244,3 +244,7 @@ Rules learned while working on this repo, so the same mistake is not made twice.
   helper, so osx-sign's default entitlements block it under the hardened runtime ("CreateCdmFunc not available").
   A dev run from node_modules is not hardened and hides this; test DRM in a build signed with the hardened runtime
   (the MacBook's Apple Development certificate is enough to see it).
+- A player whose core runs in a Web Worker (F1 TV's Tiledmedia player) makes its requests there: the page's DevTools
+  session shows neither the playlist nor the licence request, and its errors only travel as worker messages
+  (2026-11-28: "no licence request" was wrong; the licence server had answered 403). Wrap `window.Worker` in the page
+  and log messages that mention an error, or auto-attach to worker targets, before concluding what a player did.
