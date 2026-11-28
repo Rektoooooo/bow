@@ -55,6 +55,8 @@ npm run e2e          # build + drive the real app: check-app, check-overlay, che
                      # check-certificates (a self-signed site gets the warning page and card; HTTPS-only falls back),
                      # check-load-errors (a page that fails to load says why instead of staying white; Try Again,
                      # Back and Reload around it; a failed frame leaves its page alone),
+                     # check-pinch-zoom (a trackpad pinch zooms a tab's page up to 3×, also after it moves to
+                     # another site; the sidebar never zooms),
                      # check-passwords-windows (Bow Passwords in Little Windows, Peek and sign-in popups)
 node e2e/window-shot.mjs --open  # after npm run package: Bow on the sample profile, for the README's hand-taken
                                  # screenshots (docs/screenshot-*.png); without --open: the views → e2e/output/readme-shots
@@ -228,6 +230,8 @@ Playwright's `dragAndDrop` and `click` on links that open a Peek hang in Electro
   - In a profile that has extensions, the extension library's preload.
   The plain `Bow Helper` is signed with `disable-library-validation` (Widevine's Google-signed module loads there);
   the renderers that run pages keep osx-sign's defaults.
+  A trackpad pinch zooms web pages (`pinchZoom.ts`: Electron's visual zoom, off by default, is turned on for every web
+  contents outside the default session, once at creation); Bow's own pages, all in the default session, never zoom.
   Website permissions are installed per session in `profiles.ts`: `fullscreen` and `clipboard-sanitized-write`
   are allowed, camera, microphone, location, notifications and clipboard reading go to a prompt
   (`permissionPrompts.ts`, answers in `BrowserState.sitePermissions` per profile and origin; private windows never
