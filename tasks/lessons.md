@@ -237,3 +237,14 @@ Rules learned while working on this repo, so the same mistake is not made twice.
   e2e navigation that Back must return to needs `executeJavaScript(code, true)` (2026-11-28, check-load-errors).
 - The packager's command line read `--tmpdir=<folder>` as a yes/no flag, i.e. "no temporary folder" (found
   2026-11-28). Before trusting a CLI flag, look at what it parses into; tools/package-mac.mjs now calls the API.
+- Ask for DRM (`navigator.requestMediaKeySystemAccess`) only from a secure page (https or 127.0.0.1): from a `data:`
+  page even ClearKey never answered (2026-11-28), which looked like "no Widevine" for the wrong reason. Check the
+  probe with ClearKey first.
+- Widevine's module runs in the plain helper (`--utility-sub-type=media.mojom.CdmServiceBroker`), not the Plugin
+  helper, so osx-sign's default entitlements block it under the hardened runtime ("CreateCdmFunc not available").
+  A dev run from node_modules is not hardened and hides this; test DRM in a build signed with the hardened runtime
+  (the MacBook's Apple Development certificate is enough to see it).
+- A player whose core runs in a Web Worker (F1 TV's Tiledmedia player) makes its requests there: the page's DevTools
+  session shows neither the playlist nor the licence request, and its errors only travel as worker messages
+  (2026-11-28: "no licence request" was wrong; the licence server had answered 403). Wrap `window.Worker` in the page
+  and log messages that mention an error, or auto-attach to worker targets, before concluding what a player did.

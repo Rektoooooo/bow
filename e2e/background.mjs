@@ -8,9 +8,13 @@
 //   BOW_E2E_IMPORT_KEYCHAIN_SECRET is the stand-in for a browser's Keychain secret that imports use to read saved passwords
 //   (src/main/chromiumPasswordsImport.ts, only under the mock keychain); it matches the secret e2e/fixtures/importHome.mjs
 //   encrypts its logins with. A check may set it to "deny" (the user refusing macOS's question) before the import.
-// Data flow: process.env.BOW_E2E_BACKGROUND, BOW_E2E_MOCK_KEYCHAIN → Playwright passes the environment to the app it starts.
+//   BOW_E2E_SKIP_WIDEVINE=1 is set always: the app neither asks for the Widevine module nor runs Chromium's component
+//   updater (src/main/widevine.ts), so a check never downloads it from Google into its throwaway profile.
+//   check-widevine starts the app without it.
+// Data flow: process.env.BOW_E2E_BACKGROUND, BOW_E2E_MOCK_KEYCHAIN, BOW_E2E_SKIP_WIDEVINE → Playwright passes the environment to the app it starts.
 if (process.env.BOW_E2E_FOREGROUND !== "1") {
   process.env.BOW_E2E_BACKGROUND = "1";
 }
 process.env.BOW_E2E_MOCK_KEYCHAIN = "1";
 process.env.BOW_E2E_IMPORT_KEYCHAIN_SECRET ??= "bow-test-safe-storage";
+process.env.BOW_E2E_SKIP_WIDEVINE = "1";

@@ -36,6 +36,9 @@ npm run e2e          # build + drive the real app: check-app, check-overlay, che
                      # check-sync (two copies of Bow sync through one folder: join, both ways, stop),
                      # check-google-sign-in (Google's sign-in pages get Electron's own user agent in headers and
                      # scripts, Google serves its lighter sign-in, other sites keep Chrome's; needs the network),
+                     # check-widevine (castLabs' Electron; the first start downloads Google's Widevine module, a
+                     # tab gets com.widevine.alpha, a restart keeps it; needs the network; every other check skips
+                     # the download via BOW_E2E_SKIP_WIDEVINE),
                      # check-passwords (Bow Passwords: the save prompt, the list under a field, filling, form memory,
                      # Library › Passwords, CSV import, a restart, a vault that can't be opened; mock keychain),
                      # check-onboarding (the first-start onboarding in its own window: scenes, keys, real imports
@@ -60,7 +63,8 @@ npm run package      # release/Bow-darwin-arm64/Bow.app (ad-hoc signed, git-igno
                      # (tools/build-uuids.mjs: macOS's Local Network privacy tracks programs by them, TN3179)
 npm run release      # release/: Bow-<version>-arm64.dmg (Developer ID, hardened runtime, notarized + stapled), the
                      # updater's Bow-<version>-arm64.zip and update-darwin-arm64.json; upload all three to the release
-                     # (needs the keychain's Developer ID certificate and the notarytool profile "bow-notary"). The
+                     # (needs the keychain's Developer ID certificate, the notarytool profile "bow-notary" and castLabs
+                     # EVS signed in, for Widevine's production signature; see Widevine below). The
                      # disk image's window is ours (tools/make-dmg.sh: picture, icon places, Bow's disk icon); Finder
                      # lays it out, so the first run asks once to let the terminal control Finder
 node e2e/check-package.mjs # checks that packaged app (Info.plist, menu, links from other apps)
@@ -221,6 +225,8 @@ Playwright's `dragAndDrop` and `click` on links that open a Peek hang in Electro
     (`certificateErrors.ts`) are refused unless the user chose "Visit Anyway" for that host and certificate fingerprint
     in this run (never saved). Downloads get macOS's quarantine attribute.
   - In a profile that has extensions, the extension library's preload.
+  The plain `Bow Helper` is signed with `disable-library-validation` (Widevine's Google-signed module loads there);
+  the renderers that run pages keep osx-sign's defaults.
   Website permissions are installed per session in `profiles.ts`: `fullscreen` and `clipboard-sanitized-write`
   are allowed, camera, microphone, location, notifications and clipboard reading go to a prompt
   (`permissionPrompts.ts`, answers in `BrowserState.sitePermissions` per profile and origin; private windows never
@@ -228,6 +234,30 @@ Playwright's `dragAndDrop` and `click` on links that open a Peek hang in Electro
   everything else and anything from our own pages is refused. Our pages block `will-navigate` and `window.open`, with one exception: a window's
   sidebar page opens the card's two corner pages main asks it for (`cornerMasks.ts`, allowed by window name and
   address only), so they share its process. `e2e/permission-check.mjs` proves it. Keep it passing.
+- **Widevine** (protected video: F1 TV, Netflix, Spotify on the web). Stock Electron has none, so Bow runs castLabs'
+  Electron (ECS): `package.json` pins `github:castlabs/electron-releases#v<version>+wvcus`, same API, plus
+  `components`. `widevine.ts` asks for the module once per start, before the windows (at most
+  `WIDEVINE_READY_WAIT_MS`, only once it is installed); the first start downloads it from Google in the background,
+  later starts have it at once. e2e runs switch Chromium's component updater off (`keepWidevineOutOfTests`), or
+  castLabs' updater would download it into every check's profile on its own. Electron's package has no install
+  script; `node node_modules/electron/install.js` fetches castLabs' zip into the Electron cache right away (otherwise
+  the first start of Electron does). Packaging (`tools/package-mac.mjs`): the packager downloads from castLabs' releases with their
+  checksums, `asarIntegrityDigest: false` (the digest rewrites the Electron Framework binary, which castLabs' VMP
+  signature `Electron Framework.sig` covers, and only guards a fuse Bow leaves off), and a signed build gives the
+  plain `Bow Helper` (where Chromium runs the module, `CdmServiceBroker`) `disable-library-validation`: under the
+  hardened runtime the Google-signed module failed to load ("CreateCdmFunc not available"). Updating Electron means
+  the matching `+wvcus` tag; castLabs trails upstream patches by about a month. ECS ships a development VMP signature,
+  which only test servers accept: F1 TV's licence server answered "DEVELOPMENT_CERTIFICATE_NOT_ALLOWED" (2026-11-28).
+  So packaging asks castLabs EVS for a production one: `tools/package-mac.mjs` packages unsigned, runs
+  `castlabs_evs.vmp sign-pkg` + `verify-pkg`, then Apple's signature (osx-sign, same options the packager used, now
+  stopping on failure); macOS wants VMP first. EVS is the owner's own free castLabs account, with the tool in
+  its own Python environment: `python3 -m venv ~/.local/share/castlabs-evs && ~/.local/share/castlabs-evs/bin/pip
+  install castlabs-evs`, then `… -m castlabs_evs.account reauth` (the owner types the password) on any Mac that builds;
+  the sign-in is cached there (`BOW_EVS_PYTHON` points elsewhere). A release stops without it; a local package
+  without it keeps the development signature with a warning. EVS caches signatures, so only a new Electron uploads
+  the framework (195 MB). `npm start` plays F1 TV only after `… -m castlabs_evs.vmp sign-pkg node_modules/electron/dist`
+  (again after every reinstall of Electron). `check-package` fails if a stock Electron, a missing signature file or,
+  where the EVS tool is installed, a non-production signature slips into the package.
 - **Updates** (`appUpdates.ts`): Electron's Squirrel.Mac reads `update-darwin-<arch>.json` from the newest published
   GitHub release (`releases/latest/download/…`, so drafts are invisible to installed apps), downloads the zip, checks
   its SHA-256, size and Developer ID signature, and installs on quit or "Restart to Update". Off for builds from

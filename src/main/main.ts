@@ -76,6 +76,7 @@ import { handleBowUrl } from "./bowUrlController";
 import { loadPrivacyReport, savePrivacyReportNow } from "./privacyReportStore";
 import { noticeLoadFailed } from "./httpsOnlyController";
 import { showLoadErrorPage } from "./loadErrorPage";
+import { keepWidevineOutOfTests, prepareWidevine } from "./widevine";
 import { clearForgettingProfiles, clearSiteDataOnQuit } from "./siteDataCleaner";
 import { reinstallAppMenu, startShortcutEditing } from "./shortcutEditor";
 import { loadTabHistories, saveTabHistoriesNow, startSavingTabHistories } from "./tabHistoryStore";
@@ -459,6 +460,8 @@ async function handleAppReady(): Promise<void> {
   // Extensions load before the first page, so their content scripts reach the pages restored at startup.
   initializeExtensionHost(tabViewEvents);
   await prepareExtensions();
+  // Protected video (F1 TV, Netflix): the Widevine module is ready before pages restored at startup ask for it.
+  await prepareWidevine();
 
   setTabViewEvents(tabViewEvents);
   // Every window of the last session opens again, each with its own Space and selection (mainWindows.ts). At the
@@ -559,6 +562,8 @@ function startApp(): void {
   keepTestRunInBackground();
   // e2e runs only: safeStorage uses a test key instead of the real Keychain (passwordVault.ts).
   useMockKeychainInTests();
+  // e2e runs only: no Widevine download from Google (widevine.ts).
+  keepWidevineOutOfTests();
   // Before anything reads the data folder (the single-instance lock lives in it).
   keepDataFolder();
   useChromeUserAgent();

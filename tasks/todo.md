@@ -509,6 +509,29 @@ behave weirdly"). Every failed load was a white page, so a dev server that was d
       the user's Mac (a second ad-hoc copy with the same bundle id is one of Apple's own causes of odd results)
 - [ ] Later: Peek and Little Windows still show a white page when their page fails
 
+## Widevine (2026-11-28, the user: F1 TV live said "Video error (TM307)")
+Stock Electron answered a page's request for "com.widevine.alpha" with NotSupportedError. The path chosen on
+2026-11-03 (castLabs ECS + EVS with the user's own account) is now built:
+- [x] castLabs' Electron 44.9.3+wvcus (same Electron version as before), `widevine.ts` before the windows, e2e skips
+      the download (check-widevine 7/7: a tab gets Widevine, a restart keeps it)
+- [x] Google's public Widevine test stream (Shaka Player's Angel One) plays in a dev run and in a hardened-runtime
+      build; the hardened build needed `disable-library-validation` on the plain Bow Helper
+- [x] Packaging: castLabs' download mirror and checksums, no asar integrity digest; check-package asserts the
+      packaged Electron is castLabs' with its signature file
+- [x] The user tried F1 TV live in a test run: the error went from TM307 to TM5000. F1 TV picks Widevine for Bow (its
+      player checks for "Chrome" in the user agent), sends the stream and its licence URL, and its player (Tiledmedia's,
+      WebAssembly in a worker, so its requests are not in the page's network log) asks KeyOS for the licence, which
+      answers 403 ACN_4002 "Widevine license generation failed (DEVELOPMENT_CERTIFICATE_NOT_ALLOWED)": production
+      licence servers refuse castLabs' development VMP signature. TM5000 is the player's SDK_GENERIC_ERROR.
+- [x] Production VMP signature with castLabs EVS: `castlabs-evs` 1.3.3 in `~/.local/share/castlabs-evs` (the user's
+      OK), the user's own account; F1 TV live plays in a test run signed with it (the user, 2026-11-28)
+- [x] Packaging signs with it: unsigned package → `sign-pkg` + `verify-pkg` → Apple's signature (osx-sign moved out
+      of the packager); a hardened build in that order keeps the production signature valid and plays Google's test
+      stream; check-package checks the production signature where EVS is installed
+- [ ] A release from the Mac with the Developer ID certificate (not on the MacBook), so the installed Bow gets it:
+      that Mac also needs the EVS tool and `castlabs_evs.account reauth` with the same account
+- [ ] Later: castLabs' redistribution terms for a public open-source browser (none found; EVS terms at signup)
+
 ## Review (2026-11-01, release 0.2.0)
 - Released v0.2.0 (Latest): Bow Passwords (with embedded frames and the direct import from Chromium browsers),
   Favorites per Space, the Google sign-in fix, hover and scroll bar polish, and the download's own window. Full e2e
