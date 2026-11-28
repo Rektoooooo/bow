@@ -77,6 +77,7 @@ import { loadPrivacyReport, savePrivacyReportNow } from "./privacyReportStore";
 import { noticeLoadFailed } from "./httpsOnlyController";
 import { showLoadErrorPage } from "./loadErrorPage";
 import { keepWidevineOutOfTests, prepareWidevine } from "./widevine";
+import { enablePinchZoomForWebPages } from "./pinchZoom";
 import { clearForgettingProfiles, clearSiteDataOnQuit } from "./siteDataCleaner";
 import { reinstallAppMenu, startShortcutEditing } from "./shortcutEditor";
 import { loadTabHistories, saveTabHistoriesNow, startSavingTabHistories } from "./tabHistoryStore";
@@ -379,6 +380,8 @@ async function handleAppReady(): Promise<void> {
 
   // Our own pages (sidebar, overlay, Little Window bar) use the default session; lock it down like the profiles.
   restrictWebPermissions(session.defaultSession);
+  // A trackpad pinch zooms into web pages (not Bow's own), like in Chrome and Safari.
+  enablePinchZoomForWebPages();
   // Sites ask before using the camera, microphone, location, notifications or the clipboard.
   initializePermissionPrompts();
   initializePasswordOffers();

@@ -312,6 +312,13 @@ export const APP_ICON_DRAW_DELAY_MS = 500;
  */
 export const WIDEVINE_READY_WAIT_MS = 2000;
 
+/**
+ * How far a trackpad pinch may zoom into a web page (pinchZoom.ts), as a page scale: 1 is the page's own size and
+ * pinching out never goes below it. Our choice, the range Electron's documentation uses for this.
+ */
+export const PINCH_ZOOM_MINIMUM = 1;
+export const PINCH_ZOOM_MAXIMUM = 3;
+
 /** Live folders refresh this often. Our choice; Arc does not document its interval. */
 export const LIVE_FOLDER_REFRESH_MS = 10 * 60 * 1000;
 
