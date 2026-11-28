@@ -320,7 +320,9 @@ Two Macs. Check which one you are on: the clone's folder and `whoami`.
   `/opt/homebrew`. Node 24 comes from fnm, which `~/.zshrc` loads; an agent's shell does not read that file, so
   `node`, `npm` and `npx` are missing there until a command starts with
   `eval "$(fnm env --shell bash)" && fnm use` (reads `.nvmrc`). There is no nvm. Arc, `reference/`, the Arc backup,
-  REA and Ghidra are not on this Mac, so `e2e/arc-compare.mjs` cannot run here. One account, so the two-account
+  REA and Ghidra are not on this Mac, so `e2e/arc-compare.mjs` cannot run here. `npm run release` works here (since
+  2026-11-28): the Developer ID key is in the login keychain, the notarytool profile "bow-notary" and castLabs' EVS
+  tool are set up (0.2.2 was released from here). One account, so the two-account
   `pgrep -u` lesson in `tasks/lessons.md` does not bite here.
 - **The older Mac**, two macOS accounts:
   - **The Arc account** (the one that uses Arc and owns Homebrew; clone at `~/Developer/sidebar-browser`):

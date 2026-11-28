@@ -530,9 +530,11 @@ Stock Electron answered a page's request for "com.widevine.alpha" with NotSuppor
       stream; check-package checks the production signature where EVS is installed
 - [x] The MacBook runs a local 0.2.2 since 2026-11-28 (the owner's wish, until the certificate comes over): signed with
       its Apple Development certificate, hardened, production Widevine signature, no self-update; 0.2.1 is in the Trash
-- [ ] Release 0.2.2 (version set, notes and steps in `.handoffs/2026-11-28-widevine-local-network.md`) from the Mac with
-      the Developer ID certificate (not on the MacBook): that Mac also needs the EVS tool and `castlabs_evs.account
-      reauth` with the same account
+- [x] Released v0.2.2 (Latest) from the MacBook on 2026-11-28: the Developer ID key came over from the older Mac as
+      a .p12, the notarytool profile was saved again; Apple accepted the app and the disk image, check-package 26/26
+      (production Widevine signature), and 0.2.2 satisfies 0.2.1's designated requirement (checked on the downloaded
+      0.2.1), so installed copies update. The released app replaced the local build in the MacBook's /Applications
+- [ ] Watch the first update from 0.2.1 to 0.2.2 on the older Mac, and the Local Network question in this build
 - [ ] Later: castLabs' redistribution terms for a public open-source browser (none found; EVS terms at signup)
 
 ## Review (2026-11-01, release 0.2.0)

@@ -233,6 +233,17 @@ Rules learned while working on this repo, so the same mistake is not made twice.
   --skip-welcome --inspect=<port>` and ask from its main process (`session.defaultSession.fetch`). macOS's answer per
   app is in `/Library/Preferences/com.apple.networkextension.plist` (the rule whose SigningIdentifier is the bundle id:
   MulticastPreferenceSet false means never asked).
+- Moving the Developer ID key to another Mac: export it with its private key (Keychain Access › My Certificates ›
+  Export as .p12) and import it into the **login** keychain: `security import <file>.p12 -k
+  ~/Library/Keychains/login.keychain-db -T /usr/bin/codesign`. A double-clicked .p12 landed in the System keychain
+  (2026-11-28), where codesign asks for an administrator's password for every file it signs, with no "Always Allow"
+  (the user got some 20 prompts); remove that copy with `sudo security delete-identity -Z <SHA-1>
+  /Library/Keychains/System.keychain`, or codesign finds the identity twice. Check with `security find-identity -v -p
+  codesigning <keychain>` per keychain. A certificate can sit in a keychain without its key (it did on the MacBook):
+  only `find-identity` shows whether it can sign. notarytool's saved profile cannot be moved; save it again with
+  `xcrun notarytool store-credentials` (its Apple ID prompt wants the email, not the team id). Before publishing from
+  a new key, check that the build satisfies the last release's designated requirement (`codesign --verify
+  -R="<requirement of the old app>" <new app>`), or installed copies refuse the update.
 - A page that goes elsewhere without a user gesture is skipped by Chromium's Back (its history intervention), so an
   e2e navigation that Back must return to needs `executeJavaScript(code, true)` (2026-11-28, check-load-errors).
 - The packager's command line read `--tmpdir=<folder>` as a yes/no flag, i.e. "no temporary folder" (found

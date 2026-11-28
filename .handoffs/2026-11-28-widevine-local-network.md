@@ -25,9 +25,10 @@ The user moved to a new MacBook (one macOS account, Node from fnm; CLAUDE.md "Th
   played in a test run with it.
 - check-overlay's capture checks follow the screen's scale (they failed on the MacBook's Retina display).
 
-## Releasing 0.2.2 (not done: needs the Developer ID certificate, which is not on the MacBook)
+## Releasing 0.2.2 (done: v0.2.2 published from the MacBook on 2026-11-28, with the notes below plus pinch zoom)
 
-`package.json` says 0.2.2. On the Mac that has the Developer ID certificate (and the notarytool profile "bow-notary"):
+The Developer ID key came over from the older Mac as a .p12 (into the login keychain, see `tasks/lessons.md`), and
+the notarytool profile was saved again. The steps, for the next release on a Mac that lacks something:
 1. `git pull`, `npm install`, then `node node_modules/electron/install.js` (castLabs' zip into the Electron cache).
 2. castLabs EVS once: `python3 -m venv ~/.local/share/castlabs-evs && ~/.local/share/castlabs-evs/bin/pip install
    castlabs-evs`, then `~/.local/share/castlabs-evs/bin/python -m castlabs_evs.account reauth` (the owner types the
