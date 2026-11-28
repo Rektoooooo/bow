@@ -103,6 +103,14 @@ check("uses the user data folder it was given", appInfo.userData === userDataDir
 const hasComponentsApi = await app.evaluate(({ components }) => components !== undefined);
 const frameworkSignature = path.join(bundlePath, "Contents", "Frameworks", "Electron Framework.framework", "Versions", "A", "Resources", "Electron Framework.sig");
 check("the packaged app is castLabs' Electron, with Widevine's signature file", hasComponentsApi && fs.existsSync(frameworkSignature), `components API ${hasComponentsApi}, signature file ${fs.existsSync(frameworkSignature)}`);
+// Production services refuse castLabs' development signature (F1 TV: DEVELOPMENT_CERTIFICATE_NOT_ALLOWED), so packaging
+// asks castLabs EVS for a production one (tools/package-mac.mjs). Checked where the EVS tool is installed; a Mac
+// without it packages with the development signature on purpose.
+const evsPython = process.env.BOW_EVS_PYTHON ?? path.join(process.env.HOME, ".local", "share", "castlabs-evs", "bin", "python");
+if (fs.existsSync(evsPython)) {
+  const verifyOutput = execFileSync("sh", ["-c", '"$1" -m castlabs_evs.vmp -n verify-pkg "$2" 2>&1 || true', "sh", evsPython, path.dirname(bundlePath)]).toString();
+  check("the package has castLabs' production Widevine signature (still valid after Apple's signature)", verifyOutput.includes("Signature is valid"), verifyOutput.trim().split("\n").pop());
+}
 
 const appMenuLabels = await app.evaluate(({ Menu }) => Menu.getApplicationMenu().items[0].submenu.items.map((item) => item.label));
 check("the app menu offers Set as Default Browser…", appMenuLabels.includes("Set as Default Browser…"));

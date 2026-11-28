@@ -523,10 +523,13 @@ Stock Electron answered a page's request for "com.widevine.alpha" with NotSuppor
       WebAssembly in a worker, so its requests are not in the page's network log) asks KeyOS for the licence, which
       answers 403 ACN_4002 "Widevine license generation failed (DEVELOPMENT_CERTIFICATE_NOT_ALLOWED)": production
       licence servers refuse castLabs' development VMP signature. TM5000 is the player's SDK_GENERIC_ERROR.
-- [ ] Production VMP signature with castLabs EVS: the user installs `castlabs-evs` (pip) and signs up with their own
-      account; then `python3 -m castlabs_evs.vmp sign-pkg release/Bow-darwin-arm64` in packaging, after the packager
-      and before Apple's signature (so the packager's own signing moves after it), checked with `verify-pkg`
-- [ ] A release from the Mac with the Developer ID certificate (not on the MacBook), so the installed Bow gets it
+- [x] Production VMP signature with castLabs EVS: `castlabs-evs` 1.3.3 in `~/.local/share/castlabs-evs` (the user's
+      OK), the user's own account; F1 TV live plays in a test run signed with it (the user, 2026-11-28)
+- [x] Packaging signs with it: unsigned package → `sign-pkg` + `verify-pkg` → Apple's signature (osx-sign moved out
+      of the packager); a hardened build in that order keeps the production signature valid and plays Google's test
+      stream; check-package checks the production signature where EVS is installed
+- [ ] A release from the Mac with the Developer ID certificate (not on the MacBook), so the installed Bow gets it:
+      that Mac also needs the EVS tool and `castlabs_evs.account reauth` with the same account
 - [ ] Later: castLabs' redistribution terms for a public open-source browser (none found; EVS terms at signup)
 
 ## Review (2026-11-01, release 0.2.0)

@@ -63,7 +63,8 @@ npm run package      # release/Bow-darwin-arm64/Bow.app (ad-hoc signed, git-igno
                      # (tools/build-uuids.mjs: macOS's Local Network privacy tracks programs by them, TN3179)
 npm run release      # release/: Bow-<version>-arm64.dmg (Developer ID, hardened runtime, notarized + stapled), the
                      # updater's Bow-<version>-arm64.zip and update-darwin-arm64.json; upload all three to the release
-                     # (needs the keychain's Developer ID certificate and the notarytool profile "bow-notary"). The
+                     # (needs the keychain's Developer ID certificate, the notarytool profile "bow-notary" and castLabs
+                     # EVS signed in, for Widevine's production signature; see Widevine below). The
                      # disk image's window is ours (tools/make-dmg.sh: picture, icon places, Bow's disk icon); Finder
                      # lays it out, so the first run asks once to let the terminal control Finder
 node e2e/check-package.mjs # checks that packaged app (Info.plist, menu, links from other apps)
@@ -244,8 +245,17 @@ Playwright's `dragAndDrop` and `click` on links that open a Peek hang in Electro
   plain `Bow Helper` (where Chromium runs the module, `CdmServiceBroker`) `disable-library-validation`: under the
   hardened runtime the Google-signed module failed to load ("CreateCdmFunc not available"). Updating Electron means
   the matching `+wvcus` tag; castLabs trails upstream patches by about a month. ECS ships a development VMP signature,
-  which Google's test streams accept; production services may want a production one (castLabs EVS, see
-  `tasks/todo.md`). `check-package` fails if a stock Electron or a missing signature file slips into the package.
+  which only test servers accept: F1 TV's licence server answered "DEVELOPMENT_CERTIFICATE_NOT_ALLOWED" (2026-11-28).
+  So packaging asks castLabs EVS for a production one: `tools/package-mac.mjs` packages unsigned, runs
+  `castlabs_evs.vmp sign-pkg` + `verify-pkg`, then Apple's signature (osx-sign, same options the packager used, now
+  stopping on failure); macOS wants VMP first. EVS is the owner's own free castLabs account, with the tool in
+  its own Python environment: `python3 -m venv ~/.local/share/castlabs-evs && ~/.local/share/castlabs-evs/bin/pip
+  install castlabs-evs`, then `… -m castlabs_evs.account reauth` (the owner types the password) on any Mac that builds;
+  the sign-in is cached there (`BOW_EVS_PYTHON` points elsewhere). A release stops without it; a local package
+  without it keeps the development signature with a warning. EVS caches signatures, so only a new Electron uploads
+  the framework (195 MB). `npm start` plays F1 TV only after `… -m castlabs_evs.vmp sign-pkg node_modules/electron/dist`
+  (again after every reinstall of Electron). `check-package` fails if a stock Electron, a missing signature file or,
+  where the EVS tool is installed, a non-production signature slips into the package.
 - **Updates** (`appUpdates.ts`): Electron's Squirrel.Mac reads `update-darwin-<arch>.json` from the newest published
   GitHub release (`releases/latest/download/…`, so drafts are invisible to installed apps), downloads the zip, checks
   its SHA-256, size and Developer ID signature, and installs on quit or "Restart to Update". Off for builds from
