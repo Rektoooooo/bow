@@ -20,6 +20,7 @@ const SIDEBAR_WIDTH = 242;
 const CARD_GAP = 7;
 const CARD_INSET = 10;
 const LAYOUT_MOTION_MS = 260;
+const PEEK_HIDE_DELAY_MS = 250; // = PEEK_HIDE_DELAY_MS in src/renderer/sidebar.ts
 const LIBRARY_COLUMN_WIDTH = 560; // = LIBRARY_COLUMN_WIDTH_PX
 const TOOLBAR_HEIGHT = 32; // = TOOLBAR_HEIGHT_PX
 
@@ -146,6 +147,14 @@ check("and is not part of the window's drag area, so the page hears the pointer 
 await sidebar.mouse.move(CARD_INSET / 2, revealStrip.height / 2);
 const isPeekingOnHover = await sidebar.waitForFunction(() => document.body.classList.contains("sidebar-peeking"), null, { timeout: 3000 }).then(() => true).catch(() => false);
 check("pointing at the window's left edge reveals the hidden sidebar", isPeekingOnHover);
+// A pointer pushed against the screen's edge can end up just outside the window (macOS's tiling leaves a margin): the
+// sidebar stays, instead of hiding and coming back each time the pointer slips in and out (the user's recording).
+await sidebar.waitForTimeout(LAYOUT_MOTION_MS + 100);
+await sidebar.mouse.move(-4, revealStrip.height / 2);
+await sidebar.waitForTimeout(PEEK_HIDE_DELAY_MS + 450);
+const isPeekingPastLeftEdge = await sidebar.evaluate(() => document.body.classList.contains("sidebar-peeking"));
+check("the pointer going past the window's left edge keeps it", isPeekingPastLeftEdge);
+await sidebar.mouse.move(CARD_INSET / 2, revealStrip.height / 2);
 // Moving the pointer away, right of the sidebar, hides it again after a short delay.
 await sidebar.mouse.move(revealStrip.height, revealStrip.height / 2);
 const isHiddenAfterLeaving = await sidebar.waitForFunction(() => !document.body.classList.contains("sidebar-peeking"), null, { timeout: 3000 }).then(() => true).catch(() => false);
