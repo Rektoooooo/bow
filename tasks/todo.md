@@ -509,6 +509,22 @@ behave weirdly"). Every failed load was a white page, so a dev server that was d
       the user's Mac (a second ad-hoc copy with the same bundle id is one of Apple's own causes of odd results)
 - [ ] Later: Peek and Little Windows still show a white page when their page fails
 
+## Widevine (2026-11-28, the user: F1 TV live said "Video error (TM307)")
+Stock Electron answered a page's request for "com.widevine.alpha" with NotSupportedError. The path chosen on
+2026-11-03 (castLabs ECS + EVS with the user's own account) is now built:
+- [x] castLabs' Electron 44.9.3+wvcus (same Electron version as before), `widevine.ts` before the windows, e2e skips
+      the download (check-widevine 7/7: a tab gets Widevine, a restart keeps it)
+- [x] Google's public Widevine test stream (Shaka Player's Angel One) plays in a dev run and in a hardened-runtime
+      build; the hardened build needed `disable-library-validation` on the plain Bow Helper
+- [x] Packaging: castLabs' download mirror and checksums, no asar integrity digest; check-package asserts the
+      packaged Electron is castLabs' with its signature file
+- [ ] The user tries F1 TV live in a test run (castLabs' development VMP signature only)
+- [ ] Production VMP signature with castLabs EVS: the user installs `castlabs-evs` (pip) and signs up with their own
+      account; then `python3 -m castlabs_evs.vmp sign-pkg release/Bow-darwin-arm64` in packaging, after the packager
+      and before Apple's signature (so the packager's own signing moves after it), checked with `verify-pkg`
+- [ ] A release from the Mac with the Developer ID certificate (not on the MacBook), so the installed Bow gets it
+- [ ] Later: castLabs' redistribution terms for a public open-source browser (none found; EVS terms at signup)
+
 ## Review (2026-11-01, release 0.2.0)
 - Released v0.2.0 (Latest): Bow Passwords (with embedded frames and the direct import from Chromium browsers),
   Favorites per Space, the Google sign-in fix, hover and scroll bar polish, and the download's own window. Full e2e

@@ -19,6 +19,8 @@ import { parseArgs } from "node:util";
 import { makeBuildUuidsOwn } from "./build-uuids.mjs";
 
 const BUNDLE_ID = "io.github.rektoooooo.sidebar-browser";
+/** The helper without a kind in its name; its siblings are "Bow Helper (GPU)", "(Plugin)" and "(Renderer)". */
+const PLAIN_HELPER_NAME = "Bow Helper";
 const appDir = path.resolve(import.meta.dirname, "..");
 const packageJson = JSON.parse(fs.readFileSync(path.join(appDir, "package.json"), "utf8"));
 
@@ -57,6 +59,17 @@ const options = {
   asar: true,
   prune: true,
   junk: true,
+  // Bow runs castLabs' Electron (Widevine, src/main/widevine.ts). Without a cached zip the packager downloads Electron
+  // itself, by version; this makes that castLabs' build, checked against the checksums their package ships, never
+  // Electron's own (which has no Widevine and no "+wvcus" versions).
+  download: {
+    mirrorOptions: { mirror: "https://github.com/castlabs/electron-releases/releases/download/" },
+    checksums: JSON.parse(fs.readFileSync(path.join(appDir, "node_modules", "electron", "checksums.json"), "utf8")),
+  },
+  // The integrity digest is written into the Electron Framework binary, which castLabs' Widevine signature (VMP)
+  // covers, so it would break that signature (castLabs' FAQ). It only guards the asar integrity fuse, which Bow
+  // does not turn on.
+  asarIntegrityDigest: false,
   afterExtract: [giveExecutablesOwnUuids],
   ignore: [
     /^\/(src|tests|e2e|docs|reference|tools|tasks|build|release|\.handoffs|\.claude|\.github)(\/|$)/,
@@ -68,6 +81,20 @@ if (flags["electron-zip-dir"] !== undefined) {
   options.electronZipDir = flags["electron-zip-dir"];
 }
 if (process.env.BOW_SIGN_IDENTITY) {
-  options.osxSign = { identity: process.env.BOW_SIGN_IDENTITY };
+  options.osxSign = { identity: process.env.BOW_SIGN_IDENTITY, optionsForFile: entitlementsForFile };
+}
+
+/**
+ * Widevine's module comes from Google, signed by Google, and runs in the plain helper (Chromium's CdmServiceBroker
+ * utility, seen 2026-11-28). Under the hardened runtime macOS loads only code signed by the app's own team, so
+ * without this the module failed to load ("CreateCdmFunc not available") in a hardened build and protected video
+ * stayed off. Only that helper gets it; every other file keeps @electron/osx-sign's defaults (`{}` = no change).
+ */
+function entitlementsForFile(filePath) {
+  const isPlainHelper = filePath.includes(`${PLAIN_HELPER_NAME}.app`);
+  if (!isPlainHelper) {
+    return {};
+  }
+  return { entitlements: ["com.apple.security.cs.allow-jit", "com.apple.security.cs.disable-library-validation"] };
 }
 await packager(options);
