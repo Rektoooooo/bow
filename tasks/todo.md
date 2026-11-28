@@ -528,8 +528,9 @@ Stock Electron answered a page's request for "com.widevine.alpha" with NotSuppor
 - [x] Packaging signs with it: unsigned package → `sign-pkg` + `verify-pkg` → Apple's signature (osx-sign moved out
       of the packager); a hardened build in that order keeps the production signature valid and plays Google's test
       stream; check-package checks the production signature where EVS is installed
-- [ ] A release from the Mac with the Developer ID certificate (not on the MacBook), so the installed Bow gets it:
-      that Mac also needs the EVS tool and `castlabs_evs.account reauth` with the same account
+- [ ] Release 0.2.2 (version set, notes and steps in `.handoffs/2026-11-28-widevine-local-network.md`) from the Mac with
+      the Developer ID certificate (not on the MacBook): that Mac also needs the EVS tool and `castlabs_evs.account
+      reauth` with the same account
 - [ ] Later: castLabs' redistribution terms for a public open-source browser (none found; EVS terms at signup)
 
 ## Review (2026-11-01, release 0.2.0)
