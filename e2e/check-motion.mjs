@@ -144,9 +144,34 @@ const revealStrip = await sidebar.evaluate(() => {
 });
 check("the hidden sidebar's reveal strip lies along the window's left edge", revealStrip.x === 0 && revealStrip.width === CARD_INSET && revealStrip.height === revealStrip.windowHeight, JSON.stringify(revealStrip));
 check("and is not part of the window's drag area, so the page hears the pointer there", revealStrip.isFrameDraggable && !revealStrip.isStripDraggable, JSON.stringify(revealStrip));
+// The traffic lights come back with the peek. Showing them makes macOS lay them out at its own default place, 7 pt
+// higher (the user's recording, 2026-11-29), so they must be placed again after they are shown. A test cannot see
+// the native buttons, so this watches the calls that show and place them.
+await app.evaluate(({ BrowserWindow }) => {
+  const win = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().endsWith("/renderer/index.html"));
+  globalThis.windowButtonCalls = [];
+  const showOrHide = win.setWindowButtonVisibility.bind(win);
+  const place = win.setWindowButtonPosition.bind(win);
+  win.setWindowButtonVisibility = (isVisible) => {
+    globalThis.windowButtonCalls.push(`visible ${isVisible}`);
+    showOrHide(isVisible);
+  };
+  win.setWindowButtonPosition = (position) => {
+    globalThis.windowButtonCalls.push(`placed ${JSON.stringify(position)}`);
+    place(position);
+  };
+});
 await sidebar.mouse.move(CARD_INSET / 2, revealStrip.height / 2);
 const isPeekingOnHover = await sidebar.waitForFunction(() => document.body.classList.contains("sidebar-peeking"), null, { timeout: 3000 }).then(() => true).catch(() => false);
 check("pointing at the window's left edge reveals the hidden sidebar", isPeekingOnHover);
+const windowButtonCalls = await app.evaluate(() => globalThis.windowButtonCalls);
+const configuredButtonPosition = await app.evaluate(({ BrowserWindow }) => {
+  const win = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().endsWith("/renderer/index.html"));
+  return JSON.stringify(win.getWindowButtonPosition());
+});
+const shownAt = windowButtonCalls.indexOf("visible true");
+const isPlacedAfterShowing = shownAt !== -1 && windowButtonCalls[shownAt + 1] === `placed ${configuredButtonPosition}`;
+check("its traffic lights are placed again right after they show, at the window's own position", isPlacedAfterShowing, windowButtonCalls.join(", "));
 // A pointer pushed against the screen's edge can end up just outside the window (macOS's tiling leaves a margin): the
 // sidebar stays, instead of hiding and coming back each time the pointer slips in and out (the user's recording).
 await sidebar.waitForTimeout(LAYOUT_MOTION_MS + 100);

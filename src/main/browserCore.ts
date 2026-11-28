@@ -828,6 +828,15 @@ function updateWindowButtons(windowId: WindowId, window: BrowserWindow): void {
   }
   windowButtonsShown.set(window, isShown);
   window.setWindowButtonVisibility(isShown);
+  if (!isShown) {
+    return;
+  }
+  // Electron places the buttons before it un-hides them, and un-hiding makes macOS lay the title bar out again with
+  // its own default place: the lights came back 7 pt too high when the sidebar peeked in and stayed there until a
+  // focus change made Electron place them again (the user's recording, 2026-11-29). Placing them once more now, as
+  // Electron does after its other title bar changes (a title, a document's name), keeps them level with the header.
+  const buttonPosition = window.getWindowButtonPosition();
+  window.setWindowButtonPosition(buttonPosition);
 }
 
 /**
