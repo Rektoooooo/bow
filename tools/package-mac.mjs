@@ -96,14 +96,23 @@ if (flags["electron-zip-dir"] !== undefined) {
  * Widevine's module comes from Google, signed by Google, and runs in the plain helper (Chromium's CdmServiceBroker
  * utility, seen 2026-11-28). Under the hardened runtime macOS loads only code signed by the app's own team, so
  * without this the module failed to load ("CreateCdmFunc not available") in a hardened build and protected video
- * stayed off. Only that helper gets it; every other file keeps @electron/osx-sign's defaults (`{}` = no change).
+ * stayed off. That helper keeps @electron/osx-sign's default entitlements (camera, microphone, …: the audio and video
+ * capture services run there too) and gets this one on top; every other file keeps the defaults (`{}` = no change).
  */
 function entitlementsForFile(filePath) {
   const isPlainHelper = filePath.includes(`${PLAIN_HELPER_NAME}.app`);
   if (!isPlainHelper) {
     return {};
   }
-  return { entitlements: ["com.apple.security.cs.allow-jit", "com.apple.security.cs.disable-library-validation"] };
+  return { entitlements: [...readDefaultEntitlements(), "com.apple.security.cs.disable-library-validation"] };
+}
+
+/** The entitlements osx-sign gives an app and its plain helper by default, read from its own file (all are `true`). */
+function readDefaultEntitlements() {
+  const defaultsFile = path.join(appDir, "node_modules", "@electron", "osx-sign", "entitlements", "default.darwin.plist");
+  const defaultsJson = execFileSync("plutil", ["-convert", "json", "-o", "-", defaultsFile]).toString();
+  const defaults = JSON.parse(defaultsJson);
+  return Object.keys(defaults).filter((key) => defaults[key] === true);
 }
 
 /**

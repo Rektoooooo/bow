@@ -2,10 +2,12 @@
 # Builds release/Bow-darwin-<arch>/Bow.app: our compiled code, the icon (build/icon.icns) and
 # the Info.plist entries that let macOS use it as the default browser and explain its questions (build/extend-info.plist),
 # and Electron's executables with build UUIDs of their own (tools/build-uuids.mjs). The app is signed
-# ad hoc, which is enough to run it on this Mac. With BOW_SIGN_IDENTITY set (tools/release-mac.sh does that) it is
+# ad hoc, which is enough to run it on this Mac. Before either signature it gets castLabs' production Widevine
+# signature (tools/package-mac.mjs, castLabs EVS). With BOW_SIGN_IDENTITY set (tools/release-mac.sh does that) it is
 # signed with that certificate instead, with the hardened runtime and Chromium's entitlements for each helper
-# (@electron/osx-sign's defaults: JIT, camera, microphone, location), as notarization needs, and marked as a build
-# that updates itself (BowUpdatesFromGitHub in Info.plist). Of node_modules only the
+# (@electron/osx-sign's defaults: JIT, camera, microphone, location; the plain Bow Helper also may load Google's
+# Widevine module), as notarization needs, and marked as a build that updates itself (BowUpdatesFromGitHub in
+# Info.plist). Of node_modules only the
 # runtime dependencies go in: electron-chrome-extensions and its debug → ms (everything else in package.json is a dev
 # tool).
 # The bundle id keeps the app's first name (Sidebar Browser): macOS ties the default browser and website permissions
@@ -35,9 +37,10 @@ fi
 # while the other was signing (2026-10-28, a release build failed with "No such file or directory"). (The command line
 # read --tmpdir=<folder> as "no temporary folder"; tools/package-mac.mjs passes the folder itself.)
 packager_tmpdir="$(mktemp -d)"
-# The packager runs from a script, not its command line, for one hook: Electron's executables get build UUIDs of their
-# own before they are renamed and signed (tools/build-uuids.mjs, for macOS's Local Network privacy). The options,
-# ignore patterns included, are in tools/package-mac.mjs; the signing identity comes from BOW_SIGN_IDENTITY.
+# The packager runs from a script, not its command line, for two steps in between: Electron's executables get build
+# UUIDs of their own before they are renamed (tools/build-uuids.mjs, for macOS's Local Network privacy), and castLabs'
+# production Widevine signature comes before Apple's. The options, ignore patterns included, are in
+# tools/package-mac.mjs; the signing identity comes from BOW_SIGN_IDENTITY.
 node tools/package-mac.mjs "${zip_options[@]}" \
   --tmpdir="$packager_tmpdir" \
   --arch="$architecture" \

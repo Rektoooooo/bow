@@ -76,7 +76,7 @@ import { handleBowUrl } from "./bowUrlController";
 import { loadPrivacyReport, savePrivacyReportNow } from "./privacyReportStore";
 import { noticeLoadFailed } from "./httpsOnlyController";
 import { showLoadErrorPage } from "./loadErrorPage";
-import { prepareWidevine } from "./widevine";
+import { keepWidevineOutOfTests, prepareWidevine } from "./widevine";
 import { clearForgettingProfiles, clearSiteDataOnQuit } from "./siteDataCleaner";
 import { reinstallAppMenu, startShortcutEditing } from "./shortcutEditor";
 import { loadTabHistories, saveTabHistoriesNow, startSavingTabHistories } from "./tabHistoryStore";
@@ -562,6 +562,8 @@ function startApp(): void {
   keepTestRunInBackground();
   // e2e runs only: safeStorage uses a test key instead of the real Keychain (passwordVault.ts).
   useMockKeychainInTests();
+  // e2e runs only: no Widevine download from Google (widevine.ts).
+  keepWidevineOutOfTests();
   // Before anything reads the data folder (the single-instance lock lives in it).
   keepDataFolder();
   useChromeUserAgent();

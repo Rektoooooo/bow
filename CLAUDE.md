@@ -237,9 +237,11 @@ Playwright's `dragAndDrop` and `click` on links that open a Peek hang in Electro
 - **Widevine** (protected video: F1 TV, Netflix, Spotify on the web). Stock Electron has none, so Bow runs castLabs'
   Electron (ECS): `package.json` pins `github:castlabs/electron-releases#v<version>+wvcus`, same API, plus
   `components`. `widevine.ts` asks for the module once per start, before the windows (at most
-  `WIDEVINE_READY_WAIT_MS`); the first start downloads it from Google, later starts have it at once. npm 11 skips
-  install scripts, so after `npm install` run `node node_modules/electron/install.js` (it fetches castLabs' zip into
-  the Electron cache). Packaging (`tools/package-mac.mjs`): the packager downloads from castLabs' releases with their
+  `WIDEVINE_READY_WAIT_MS`, only once it is installed); the first start downloads it from Google in the background,
+  later starts have it at once. e2e runs switch Chromium's component updater off (`keepWidevineOutOfTests`), or
+  castLabs' updater would download it into every check's profile on its own. Electron's package has no install
+  script; `node node_modules/electron/install.js` fetches castLabs' zip into the Electron cache right away (otherwise
+  the first start of Electron does). Packaging (`tools/package-mac.mjs`): the packager downloads from castLabs' releases with their
   checksums, `asarIntegrityDigest: false` (the digest rewrites the Electron Framework binary, which castLabs' VMP
   signature `Electron Framework.sig` covers, and only guards a fuse Bow leaves off), and a signed build gives the
   plain `Bow Helper` (where Chromium runs the module, `CdmServiceBroker`) `disable-library-validation`: under the

@@ -304,10 +304,11 @@ export const STATE_SAVE_DELAY_MS = 500;
 export const APP_ICON_DRAW_DELAY_MS = 500;
 
 /**
- * At startup the windows wait at most this long for the Widevine module (widevine.ts), so pages restored at startup
- * can play protected video. Measured 2026-11-28 with castLabs' Electron 44.9.3: the first start downloads it from
- * Google in about 5 s, later starts have it ready in well under half a second. Our choice: a first start or an
- * offline start is not held up longer than this; a page that asks before it is ready plays after a reload.
+ * At startup the windows wait at most this long for the Widevine module (widevine.ts), once it is installed, so pages
+ * restored at startup can play protected video. Measured 2026-11-28 with castLabs' Electron 44.9.3: the first start
+ * downloads it from Google in about 5 s (not waited for: nothing is restored then), later starts have it ready in well
+ * under half a second. Our choice: a start whose check is slow is not held up longer than this; a page that asked
+ * before the module was ready plays after a reload.
  */
 export const WIDEVINE_READY_WAIT_MS = 2000;
 
