@@ -528,6 +528,8 @@ Stock Electron answered a page's request for "com.widevine.alpha" with NotSuppor
 - [x] Packaging signs with it: unsigned package → `sign-pkg` + `verify-pkg` → Apple's signature (osx-sign moved out
       of the packager); a hardened build in that order keeps the production signature valid and plays Google's test
       stream; check-package checks the production signature where EVS is installed
+- [x] The MacBook runs a local 0.2.2 since 2026-11-28 (the owner's wish, until the certificate comes over): signed with
+      its Apple Development certificate, hardened, production Widevine signature, no self-update; 0.2.1 is in the Trash
 - [ ] Release 0.2.2 (version set, notes and steps in `.handoffs/2026-11-28-widevine-local-network.md`) from the Mac with
       the Developer ID certificate (not on the MacBook): that Mac also needs the EVS tool and `castlabs_evs.account
       reauth` with the same account
