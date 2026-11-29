@@ -764,7 +764,14 @@ function setUpSidebarPeek(): void {
       peekHideTimer = null;
     }
   };
-  edge.addEventListener("mouseenter", () => {
+  edge.addEventListener("mouseenter", (event) => {
+    // The strip sits at the card's left edge, and the card moves while the sidebar hides (⌘S, its button) or a peek
+    // ends: the strip passing under a pointer that rests elsewhere is not the pointer touching the window's edge.
+    // It opened a peek right after the sidebar button hid the sidebar (the user's recording, 2026-11-29).
+    const isAtWindowEdge = event.clientX < edge.offsetWidth;
+    if (!isAtWindowEdge) {
+      return;
+    }
     cancelHide();
     dispatch({ type: "setSidebarPeek", isPeeking: true });
   });
@@ -777,26 +784,28 @@ function setUpSidebarPeek(): void {
       dispatch({ type: "setSidebarPeek", isPeeking: false });
     }, PEEK_HIDE_DELAY_MS);
   };
+  // Only a pointer right of the panel hides it: right of where the panel ends once it has slid in. Offsets leave out
+  // the slide-in's transform, so a panel still on its way never counts as ending left of the pointer.
+  const isRightOfPanel = (clientX: number): boolean => clientX > sidebar.offsetLeft + sidebar.offsetWidth;
   // The pointer's place decides, not enter/leave events: the sidebar appears under a pointer that is already there,
-  // and the browser does not report entering it then. Over the sidebar keeps it; anywhere right of it hides it.
+  // and the browser does not report entering it then.
   document.addEventListener("mousemove", (event) => {
     if (!currentRuntime.isSidebarPeeking) {
       return;
     }
-    if (event.clientX <= sidebar.getBoundingClientRect().right) {
+    if (!isRightOfPanel(event.clientX)) {
       cancelHide();
       return;
     }
     scheduleHide();
   });
-  // Moving onto the web page leaves this page altogether. Leaving through the window's left edge does not count: the
-  // pointer is still at the edge that shows the sidebar. A window with a margin to the screen's edge (macOS's tiling
-  // leaves one) puts a pointer pushed against the screen's edge just outside it, and hiding there made the sidebar
-  // pop in and out while the pointer rested at the edge (the user's recording, 2026-11-28). The sidebar's offset
-  // leaves out the slide-in's transform, so it is where the panel starts even while it slides.
+  // Moving onto the web page leaves this page altogether, and so does a pointer the page stops hearing from in the
+  // panel's own column: past the window's edge (a window with macOS's tiling margin puts a pointer pushed against the
+  // screen's edge just outside it, 2026-11-28), in the few points inside the edge macOS keeps for resizing, or over
+  // the page view in the moment before it slides aside. Those keep the panel; they made it pop in and out while the
+  // pointer rested at the edge (the user's recordings, 2026-11-28 and 2026-11-29).
   document.documentElement.addEventListener("mouseleave", (event) => {
-    const isLeavingThroughLeftEdge = event.clientX < sidebar.offsetLeft;
-    if (isLeavingThroughLeftEdge) {
+    if (!isRightOfPanel(event.clientX)) {
       return;
     }
     scheduleHide();

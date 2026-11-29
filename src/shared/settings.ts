@@ -271,6 +271,15 @@ export const CARD_RADIUS_PX = 10;
  */
 export const LAYOUT_MOTION_MS = 260;
 
+/**
+ * How long the traffic lights wait to show when the sidebar arrives (peek, ⌘S, the Library), so the panel is already
+ * under them: they end about 70 pt from the window's left edge, the sidebar and card cover that in about a tenth of
+ * LAYOUT_MOTION_MS on its ease-out (about 25 ms), and the sidebar page starts its slide up to a frame after main.
+ * Worked out from those; without it the lights sat on the card's toolbar for a frame or two (the user's recording,
+ * 2026-11-29), and check-motion finds the card at about 90 pt when they show.
+ */
+export const WINDOW_BUTTONS_SHOW_DELAY_MS = 40;
+
 /** The first extension update check runs this long after startup, so it never slows the start. Our choice. */
 export const EXTENSION_UPDATE_FIRST_CHECK_MS = 60 * 1000;
 

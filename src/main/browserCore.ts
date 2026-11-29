@@ -21,7 +21,7 @@ import { listReaderAvailableTabIds, listReaderTabIds } from "./readerController"
 import type { BrowserWindow, WebContents } from "electron";
 import type { SidebarCommand } from "../shared/actions";
 import { IPC_CHANNELS } from "../shared/ipcChannels";
-import { SIDEBAR_MAX_WIDTH_PX, SIDEBAR_MIN_WIDTH_PX, SIDEBAR_WIDTH_PX, STATE_SAVE_DELAY_MS } from "../shared/settings";
+import { SIDEBAR_MAX_WIDTH_PX, SIDEBAR_MIN_WIDTH_PX, SIDEBAR_WIDTH_PX, STATE_SAVE_DELAY_MS, WINDOW_BUTTONS_SHOW_DELAY_MS } from "../shared/settings";
 import type { BrowserState, ExtensionBeingAdded, ItemId, LiveFolderStatus, RuntimeState, WindowId } from "../shared/types";
 import { getActiveDownloadCount, getDownloadCard } from "./downloads";
 import { getFaviconAccents } from "./faviconAccents";
@@ -812,8 +812,11 @@ function pushRuntimeNow(): void {
   }
 }
 
-/** Whether each window shows its traffic lights now, so they are only touched when that changes. */
+/** Whether each window shows its traffic lights now (or is about to), so they are only touched when that changes. */
 const windowButtonsShown = new WeakMap<BrowserWindow, boolean>();
+
+/** Each window's traffic lights waiting to show until the sidebar has slid in under them. */
+const windowButtonShowTimers = new WeakMap<BrowserWindow, NodeJS.Timeout>();
 
 /**
  * Shows or hides every main window's traffic lights to match its sidebar right now.
@@ -839,10 +842,32 @@ function updateWindowButtons(windowId: WindowId, window: BrowserWindow): void {
     return;
   }
   windowButtonsShown.set(window, isShown);
-  window.setWindowButtonVisibility(isShown);
+  const waitingShow = windowButtonShowTimers.get(window);
+  if (waitingShow !== undefined) {
+    clearTimeout(waitingShow);
+    windowButtonShowTimers.delete(window);
+  }
+  // They go at once, with the sidebar's own buttons. They come a moment after the sidebar starts to arrive (peek, ⌘S,
+  // the Library): native, they show in the same instant, on the card's toolbar while the panel still slides in under
+  // them (the user's recording, 2026-11-29).
   if (!isShown) {
+    window.setWindowButtonVisibility(false);
     return;
   }
+  const showTimer = setTimeout(() => {
+    windowButtonShowTimers.delete(window);
+    if (!window.isDestroyed()) {
+      showWindowButtons(window);
+    }
+  }, WINDOW_BUTTONS_SHOW_DELAY_MS);
+  windowButtonShowTimers.set(window, showTimer);
+}
+
+/**
+ * Shows a window's traffic lights where they belong.
+ */
+function showWindowButtons(window: BrowserWindow): void {
+  window.setWindowButtonVisibility(true);
   // Electron places the buttons before it un-hides them, and un-hiding makes macOS lay the title bar out again with
   // its own default place: the lights came back 7 pt too high when the sidebar peeked in and stayed there until a
   // focus change made Electron place them again (the user's recording, 2026-11-29). Placing them once more now, as
