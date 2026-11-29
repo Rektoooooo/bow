@@ -21,6 +21,9 @@ const CARD_GAP = 7;
 const CARD_INSET = 10;
 const LAYOUT_MOTION_MS = 260;
 const PEEK_HIDE_DELAY_MS = 250; // = PEEK_HIDE_DELAY_MS in src/renderer/sidebar.ts
+const WINDOW_BUTTONS_SHOW_DELAY_MS = 40; // = WINDOW_BUTTONS_SHOW_DELAY_MS in shared/settings.ts
+/** Where the traffic lights end: the close button at x 12 (mainWindows.ts) and three 14 pt buttons 6 pt apart. */
+const TRAFFIC_LIGHTS_END = 12 + 3 * 14 + 2 * 6;
 /** How far apart the card and the page may be, in the middle, while they slide together. Our choice: the samples of
  * the two processes are a few milliseconds apart, and the page covers up to 30 pt in one glide step early on. */
 const TOOLBAR_IN_STEP_PT = 15;
@@ -126,11 +129,18 @@ const between = (values, low, high) => values.filter((value) => value > low && v
 const shownLeft = SIDEBAR_WIDTH + CARD_GAP;
 const hiddenLeft = CARD_INSET;
 
+// The pointer rests where the sidebar's own button is, as after clicking it to hide the sidebar.
+await sidebar.mouse.move(100, 30);
 const hiding = await sampleWhile(() => dispatch({ type: "setSidebarVisible", isVisible: false }), LAYOUT_MOTION_MS + 250);
 const hidingViewSteps = between(distinct(hiding.views), hiddenLeft, shownLeft);
 const hidingCardSteps = between(distinct(hiding.cards), hiddenLeft, shownLeft);
 check("⌘S: the page glides left instead of jumping", hidingViewSteps.length >= 3 && hiding.views.at(-1) === hiddenLeft, `${distinct(hiding.views).join(" ")}`);
 check("and the card in the sidebar page moves with it", hidingCardSteps.length >= 3 && hiding.cards.at(-1) === hiddenLeft, `${distinct(hiding.cards).join(" ")}`);
+// The strip that reveals the hidden sidebar moves with the card on its way to the window's edge and passes under the
+// resting pointer: that is not the pointer touching the edge, and it opened a peek right after the sidebar's button
+// hid the sidebar (the user's recording, 2026-11-29).
+const isPeekingAfterHiding = await sidebar.evaluate(() => document.body.classList.contains("sidebar-peeking"));
+check("hiding it with the pointer resting where its button is opens no peek", !isPeekingAfterHiding);
 
 const showing = await sampleWhile(() => dispatch({ type: "setSidebarVisible", isVisible: true }), LAYOUT_MOTION_MS + 250);
 check("⌘S again: the page glides back", between(distinct(showing.views), hiddenLeft, shownLeft).length >= 3 && showing.views.at(-1) === shownLeft, `${distinct(showing.views).join(" ")}`);
@@ -178,18 +188,19 @@ await app.evaluate(({ BrowserWindow }) => {
   const showOrHide = win.setWindowButtonVisibility.bind(win);
   const place = win.setWindowButtonPosition.bind(win);
   win.setWindowButtonVisibility = (isVisible) => {
-    globalThis.windowButtonCalls.push(`visible ${isVisible}`);
+    globalThis.windowButtonCalls.push({ call: `visible ${isVisible}`, time: Date.now() });
     showOrHide(isVisible);
   };
   win.setWindowButtonPosition = (position) => {
-    globalThis.windowButtonCalls.push(`placed ${JSON.stringify(position)}`);
+    globalThis.windowButtonCalls.push({ call: `placed ${JSON.stringify(position)}`, time: Date.now() });
     place(position);
   };
 });
 await sidebar.mouse.move(CARD_INSET / 2, revealStrip.height / 2);
 const isPeekingOnHover = await sidebar.waitForFunction(() => document.body.classList.contains("sidebar-peeking"), null, { timeout: 3000 }).then(() => true).catch(() => false);
 check("pointing at the window's left edge reveals the hidden sidebar", isPeekingOnHover);
-const windowButtonCalls = await app.evaluate(() => globalThis.windowButtonCalls);
+await sidebar.waitForTimeout(WINDOW_BUTTONS_SHOW_DELAY_MS + 150);
+const windowButtonCalls = (await app.evaluate(() => globalThis.windowButtonCalls)).map((entry) => entry.call);
 const configuredButtonPosition = await app.evaluate(({ BrowserWindow }) => {
   const win = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().endsWith("/renderer/index.html"));
   return JSON.stringify(win.getWindowButtonPosition());
@@ -204,6 +215,14 @@ await sidebar.mouse.move(-4, revealStrip.height / 2);
 await sidebar.waitForTimeout(PEEK_HIDE_DELAY_MS + 450);
 const isPeekingPastLeftEdge = await sidebar.evaluate(() => document.body.classList.contains("sidebar-peeking"));
 check("the pointer going past the window's left edge keeps it", isPeekingPastLeftEdge);
+// macOS keeps a few points inside a window's edge for resizing: a pointer there is gone for the page, which hears it
+// leave a few points inside its left edge. That keeps the peek as well; it closed it (the user's recording,
+// 2026-11-29). The pointer is outside already, so the page hears no more from it, as there; the leave is sent the
+// way macOS's would arrive.
+await sidebar.evaluate(() => document.documentElement.dispatchEvent(new MouseEvent("mouseleave", { clientX: 6, clientY: 300 })));
+await sidebar.waitForTimeout(PEEK_HIDE_DELAY_MS + 450);
+const isPeekingAfterInsideLeave = await sidebar.evaluate(() => document.body.classList.contains("sidebar-peeking"));
+check("and so does a leave a few points inside it, in macOS's resize border", isPeekingAfterInsideLeave);
 await sidebar.mouse.move(CARD_INSET / 2, revealStrip.height / 2);
 // Moving the pointer away, right of the sidebar, hides it again after a short delay.
 await sidebar.mouse.move(revealStrip.height, revealStrip.height / 2);
@@ -217,6 +236,11 @@ check("the hidden sidebar peeking in slides the page aside smoothly", between(di
 // 2026-11-29; the median gap was about 70 pt then, 2 to 3 pt in step).
 const peekGaps = gapsWhileMoving(peeking, hiddenLeft, hiddenLeft + SIDEBAR_WIDTH);
 check("and the card's toolbar keeps up with the page instead of trailing it", peekGaps.length >= 3 && median(peekGaps) <= TOOLBAR_IN_STEP_PT, `median ${median(peekGaps)} pt of ${peekGaps.join(" ")}`);
+// The traffic lights are native and show in an instant: they sat on the card's toolbar for a frame or two while the
+// panel was still on its way (the user's recording, 2026-11-29). When they show, the card must be clear of them.
+const lightsShown = (await app.evaluate(() => globalThis.windowButtonCalls)).filter((entry) => entry.call === "visible true").at(-1);
+const cardWhenLightsShow = lightsShown === undefined ? undefined : peeking.timedCards.reduce((best, sample) => (Math.abs(sample.time - lightsShown.time) < Math.abs(best.time - lightsShown.time) ? sample : best));
+check("its traffic lights show once the card has slid out from under them", cardWhenLightsShow !== undefined && cardWhenLightsShow.x >= TRAFFIC_LIGHTS_END, `card at ${cardWhenLightsShow?.x ?? "?"} pt when the lights showed; they end at ${TRAFFIC_LIGHTS_END}`);
 // The card (and its toolbar) goes along at its full width: it used to fall into the hidden sidebar's empty grid
 // column and shrink to nothing, so the page had no toolbar while the sidebar peeked.
 const peekingCard = await sidebar.evaluate(() => {

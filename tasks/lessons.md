@@ -22,10 +22,11 @@ Rules learned while working on this repo, so the same mistake is not made twice.
   reworded before a push. Write "three of the user's titles", never the titles.
 
 ## Testing
-- A pointer check in the background e2e windows (check-motion's peek and edge checks) can fail while the user moves
-  the real pointer across the screen: the invisible test window sits centered (x 116 on the MacBook) and ignores
-  clicks, yet a peek opened during ⌘S before the test had moved its own pointer (2026-11-29, while the user tried the
-  left edge in their Bow). Re-run such a failure when the user is idle before suspecting the change.
+- A failure that "only happens sometimes" is a bug until proven otherwise. A peek opened during check-motion's ⌘S
+  before the test had moved its own pointer (2026-11-29); I blamed the user's real pointer over the invisible test
+  window and moved on. It was a real bug the user then recorded: the reveal strip moves with the card while the
+  sidebar hides and passed under a resting pointer (Chromium's pointer, wherever it last was). Look at the failing
+  numbers first (here the page slid to 101 and bounced back to 252: a peek) and reproduce before explaining it away.
 - Two halves of one animation must start from the same event: the page view glides from main at once, while the
   sidebar page moved the card only on the 50 ms runtime push, so the toolbar trailed the page by up to 116 pt
   (2026-11-29). Compare both sides at the same wall-clock moments (check-motion's `gapsWhileMoving`).
