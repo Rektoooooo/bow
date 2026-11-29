@@ -449,3 +449,11 @@ export const CLIPBOARD_CLEAR_MS = 60 * 1000;
  * (2026-11-27: arrow.left came out 35 × 28 pt instead of AppKit's 15 × 12 pt).
  */
 export const SF_SYMBOL_POINT_SIZE = 13;
+
+/**
+ * The name Google's sign-in pages get (signInUserAgent.ts): Safari 26 on macOS, written as Safari writes it (it says
+ * "Intel Mac OS X 10_15_7" on every Mac). Google serves it its current sign-in and let a real sign-in through in this
+ * engine (the user, 2026-11-29). Keep the version near Safari's current one when Safari moves on.
+ */
+export const GOOGLE_SIGN_IN_SAFARI_USER_AGENT =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15";

@@ -35,8 +35,10 @@ npm run e2e          # build + drive the real app: check-app, check-overlay, che
                      # Sleep Tab, Keep Awake, Sleep Other Tabs, Task Manager),
                      # check-backup (export, restore by replacing or adding, unsafe files refused),
                      # check-sync (two copies of Bow sync through one folder: join, both ways, stop),
-                     # check-google-sign-in (Google's sign-in pages get Electron's own user agent in headers and
-                     # scripts, Google serves its lighter sign-in, other sites keep Chrome's; needs the network),
+                     # check-google-sign-in (Google's sign-in pages get Safari's user agent in headers, scripts and
+                     # their frames, no brand headers, Google serves its current sign-in; a Google frame in another
+                     # site and other sites keep Chrome's; after Google's refusal page the sign-in starts again under
+                     # Electron's own name with the lighter sign-in; needs the network),
                      # check-widevine (castLabs' Electron; the first start downloads Google's Widevine module, a
                      # tab gets com.widevine.alpha, a restart keeps it; needs the network; every other check skips
                      # the download via BOW_E2E_SKIP_WIDEVINE),
@@ -201,9 +203,15 @@ Playwright's `dragAndDrop` and `click` on links that open a Peek hang in Electro
   nothing new; `permission-check` proves it):
   - `googleSignInPreload.ts`, in every web page session (profiles and private windows), does nothing except on
     https://accounts.google.com: Google refuses to sign in a browser that says it is Chrome but fails desktop Chrome's
-    checks ("This browser or app may not be secure", 2026-10-29), so its sign-in pages get Electron's own user agent in
-    the request headers (`googleSignIn.ts`, `signInUserAgent.ts`) and in `navigator.userAgent`; every other site sees
-    Chrome's.
+    checks ("This browser or app may not be secure", 2026-10-29), and Electron's own name gets an older-looking
+    sign-in, so its sign-in pages get Safari's user agent (`GOOGLE_SIGN_IN_SAFARI_USER_AGENT`; a real sign-in went
+    through, 2026-11-29) in the request headers, without Chromium's `Sec-CH-UA*` brand headers (`googleSignIn.ts`,
+    `signInUserAgent.ts`), and in `navigator.userAgent`. The helper asks main which name to give
+    (`SIGN_IN_NAME_CHANNEL`, one sync message); main answers "safari", "electron" or "none" only for a frame on that
+    host under a sign-in page in a web session, so header and scripts always agree. A page that reaches Google's
+    refusal page (`/signin/rejected`) puts its session on Electron's own name until Bow quits (never back, so no loop)
+    and loads where that sign-in began again (the first sign-in address, not Google's redirects, which name the flow).
+    Every other site sees Chrome's.
   - `formsPreload.ts` (Bow Passwords), in profile sessions only (never private windows), in every http(s) frame of a
     tab, embedded frames too (tab views set `nodeIntegrationInSubFrames`: Electron loads preloads in subframes only
     with it, and a sandboxed frame still gets no Node.js; many sign-in forms sit in a frame, Apple's does): it reports
@@ -221,8 +229,8 @@ Playwright's `dragAndDrop` and `click` on links that open a Peek hang in Electro
     never touches a frame before the frame's first page has loaded, which is what makes Chromium keep that window.
     The helper marks its own window, in its isolated world only, with the document it watches, so a frame that has
     its own helper is never handled twice. It puts its listeners back after `document.open()` erases them.
-  - `googleSignInPreload.ts` acts in top frames only, embedded Google frames keep Chrome's user agent like their
-    headers do.
+  - `googleSignInPreload.ts` acts in a sign-in page and its own frames on that host only; a Google frame inside
+    another site keeps Chrome's user agent in its scripts like its headers do (`usesSignInUserAgent`).
   - Sites asking for a username and password (`app.on("login")`, `httpSignIn.ts`) are answered only for tab and Peek
     pages, through an overlay card; every other request is left to Electron's default refusal. Certificate errors
     (`certificateErrors.ts`) are refused unless the user chose "Visit Anyway" for that host and certificate fingerprint
