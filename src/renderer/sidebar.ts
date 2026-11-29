@@ -749,7 +749,7 @@ function handleSidebarWheel(event: WheelEvent): void {
 }
 
 /**
- * With the sidebar hidden: touching the left edge shows it (the page slides aside); leaving it hides it again
+ * With the sidebar hidden: touching the left edge shows it (the page slides aside); moving right of it hides it again
  * after a short delay, so a brief slip of the pointer does not make it flicker.
  */
 function setUpSidebarPeek(): void {
@@ -789,8 +789,18 @@ function setUpSidebarPeek(): void {
     }
     scheduleHide();
   });
-  // Moving onto the web page leaves this page altogether.
-  document.documentElement.addEventListener("mouseleave", scheduleHide);
+  // Moving onto the web page leaves this page altogether. Leaving through the window's left edge does not count: the
+  // pointer is still at the edge that shows the sidebar. A window with a margin to the screen's edge (macOS's tiling
+  // leaves one) puts a pointer pushed against the screen's edge just outside it, and hiding there made the sidebar
+  // pop in and out while the pointer rested at the edge (the user's recording, 2026-11-28). The sidebar's offset
+  // leaves out the slide-in's transform, so it is where the panel starts even while it slides.
+  document.documentElement.addEventListener("mouseleave", (event) => {
+    const isLeavingThroughLeftEdge = event.clientX < sidebar.offsetLeft;
+    if (isLeavingThroughLeftEdge) {
+      return;
+    }
+    scheduleHide();
+  });
 }
 
 /**

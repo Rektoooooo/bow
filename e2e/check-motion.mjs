@@ -20,6 +20,10 @@ const SIDEBAR_WIDTH = 242;
 const CARD_GAP = 7;
 const CARD_INSET = 10;
 const LAYOUT_MOTION_MS = 260;
+const PEEK_HIDE_DELAY_MS = 250; // = PEEK_HIDE_DELAY_MS in src/renderer/sidebar.ts
+/** How far apart the card and the page may be, in the middle, while they slide together. Our choice: the samples of
+ * the two processes are a few milliseconds apart, and the page covers up to 30 pt in one glide step early on. */
+const TOOLBAR_IN_STEP_PT = 15;
 const LIBRARY_COLUMN_WIDTH = 560; // = LIBRARY_COLUMN_WIDTH_PX
 const TOOLBAR_HEIGHT = 32; // = TOOLBAR_HEIGHT_PX
 
@@ -69,7 +73,7 @@ async function sampleWhile(step, durationMs) {
     globalThis.motionSamples = [];
     const started = Date.now();
     const timer = setInterval(() => {
-      globalThis.motionSamples.push({ time: Date.now() - started, x: view.getBounds().x });
+      globalThis.motionSamples.push({ time: Date.now(), x: view.getBounds().x });
       if (Date.now() - started > duration) clearInterval(timer);
     }, 10);
   }, durationMs);
@@ -79,7 +83,7 @@ async function sampleWhile(step, durationMs) {
       const started = performance.now();
       const card = document.getElementById("card");
       const tick = () => {
-        samples.push(Math.round(card.getBoundingClientRect().x));
+        samples.push({ time: Date.now(), x: Math.round(card.getBoundingClientRect().x) });
         if (performance.now() - started < duration) requestAnimationFrame(tick);
         else resolve(samples);
       };
@@ -90,8 +94,30 @@ async function sampleWhile(step, durationMs) {
   const cards = await cardSamples;
   await sidebar.waitForTimeout(100);
   const views = await app.evaluate(() => globalThis.motionSamples);
-  return { views: views.map((sample) => sample.x), cards: cards };
+  // Both sides stamp their samples with the wall clock, so a card place can be set beside the page's at that moment.
+  return { views: views.map((sample) => sample.x), cards: cards.map((sample) => sample.x), timedViews: views, timedCards: cards };
 }
+
+/**
+ * How far the card is from the page view at the same moments, for the moments the page is on its way from `low` to
+ * `high` (at rest both agree anyway). The card's x equals the page view's x when they are in step.
+ */
+function gapsWhileMoving(motion, low, high) {
+  const gaps = [];
+  for (const card of motion.timedCards) {
+    const nearestView = motion.timedViews.reduce((best, sample) => (Math.abs(sample.time - card.time) < Math.abs(best.time - card.time) ? sample : best));
+    const isMoving = nearestView.x > low && nearestView.x < high;
+    if (isMoving) {
+      gaps.push(Math.abs(nearestView.x - card.x));
+    }
+  }
+  return gaps;
+}
+
+const median = (values) => {
+  const sorted = [...values].sort((first, second) => first - second);
+  return sorted[Math.floor(sorted.length / 2)];
+};
 
 /** The distinct values a list passes through, in order. */
 const distinct = (values) => values.filter((value, index) => index === 0 || value !== values[index - 1]);
@@ -143,9 +169,42 @@ const revealStrip = await sidebar.evaluate(() => {
 });
 check("the hidden sidebar's reveal strip lies along the window's left edge", revealStrip.x === 0 && revealStrip.width === CARD_INSET && revealStrip.height === revealStrip.windowHeight, JSON.stringify(revealStrip));
 check("and is not part of the window's drag area, so the page hears the pointer there", revealStrip.isFrameDraggable && !revealStrip.isStripDraggable, JSON.stringify(revealStrip));
+// The traffic lights come back with the peek. Showing them makes macOS lay them out at its own default place, 7 pt
+// higher (the user's recording, 2026-11-29), so they must be placed again after they are shown. A test cannot see
+// the native buttons, so this watches the calls that show and place them.
+await app.evaluate(({ BrowserWindow }) => {
+  const win = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().endsWith("/renderer/index.html"));
+  globalThis.windowButtonCalls = [];
+  const showOrHide = win.setWindowButtonVisibility.bind(win);
+  const place = win.setWindowButtonPosition.bind(win);
+  win.setWindowButtonVisibility = (isVisible) => {
+    globalThis.windowButtonCalls.push(`visible ${isVisible}`);
+    showOrHide(isVisible);
+  };
+  win.setWindowButtonPosition = (position) => {
+    globalThis.windowButtonCalls.push(`placed ${JSON.stringify(position)}`);
+    place(position);
+  };
+});
 await sidebar.mouse.move(CARD_INSET / 2, revealStrip.height / 2);
 const isPeekingOnHover = await sidebar.waitForFunction(() => document.body.classList.contains("sidebar-peeking"), null, { timeout: 3000 }).then(() => true).catch(() => false);
 check("pointing at the window's left edge reveals the hidden sidebar", isPeekingOnHover);
+const windowButtonCalls = await app.evaluate(() => globalThis.windowButtonCalls);
+const configuredButtonPosition = await app.evaluate(({ BrowserWindow }) => {
+  const win = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().endsWith("/renderer/index.html"));
+  return JSON.stringify(win.getWindowButtonPosition());
+});
+const shownAt = windowButtonCalls.indexOf("visible true");
+const isPlacedAfterShowing = shownAt !== -1 && windowButtonCalls[shownAt + 1] === `placed ${configuredButtonPosition}`;
+check("its traffic lights are placed again right after they show, at the window's own position", isPlacedAfterShowing, windowButtonCalls.join(", "));
+// A pointer pushed against the screen's edge can end up just outside the window (macOS's tiling leaves a margin): the
+// sidebar stays, instead of hiding and coming back each time the pointer slips in and out (the user's recording).
+await sidebar.waitForTimeout(LAYOUT_MOTION_MS + 100);
+await sidebar.mouse.move(-4, revealStrip.height / 2);
+await sidebar.waitForTimeout(PEEK_HIDE_DELAY_MS + 450);
+const isPeekingPastLeftEdge = await sidebar.evaluate(() => document.body.classList.contains("sidebar-peeking"));
+check("the pointer going past the window's left edge keeps it", isPeekingPastLeftEdge);
+await sidebar.mouse.move(CARD_INSET / 2, revealStrip.height / 2);
 // Moving the pointer away, right of the sidebar, hides it again after a short delay.
 await sidebar.mouse.move(revealStrip.height, revealStrip.height / 2);
 const isHiddenAfterLeaving = await sidebar.waitForFunction(() => !document.body.classList.contains("sidebar-peeking"), null, { timeout: 3000 }).then(() => true).catch(() => false);
@@ -153,6 +212,11 @@ check("and moving the pointer away hides it again", isHiddenAfterLeaving);
 await sidebar.waitForTimeout(LAYOUT_MOTION_MS + 200);
 const peeking = await sampleWhile(() => dispatch({ type: "setSidebarPeek", isPeeking: true }), LAYOUT_MOTION_MS + 250);
 check("the hidden sidebar peeking in slides the page aside smoothly", between(distinct(peeking.views), hiddenLeft, hiddenLeft + SIDEBAR_WIDTH).length >= 3 && peeking.views.at(-1) === hiddenLeft + SIDEBAR_WIDTH, `${distinct(peeking.views).join(" ")}`);
+// The card's toolbar starts with the page instead of after it: the sidebar page heard of the peek only with the 50 ms
+// runtime push, so the toolbar stood still while the page slid and trailed it by up to 116 pt (the user's recording,
+// 2026-11-29; the median gap was about 70 pt then, 2 to 3 pt in step).
+const peekGaps = gapsWhileMoving(peeking, hiddenLeft, hiddenLeft + SIDEBAR_WIDTH);
+check("and the card's toolbar keeps up with the page instead of trailing it", peekGaps.length >= 3 && median(peekGaps) <= TOOLBAR_IN_STEP_PT, `median ${median(peekGaps)} pt of ${peekGaps.join(" ")}`);
 // The card (and its toolbar) goes along at its full width: it used to fall into the hidden sidebar's empty grid
 // column and shrink to nothing, so the page had no toolbar while the sidebar peeked.
 const peekingCard = await sidebar.evaluate(() => {
