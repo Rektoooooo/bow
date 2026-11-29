@@ -535,6 +535,12 @@ Stock Electron answered a page's request for "com.widevine.alpha" with NotSuppor
       (production Widevine signature), and 0.2.2 satisfies 0.2.1's designated requirement (checked on the downloaded
       0.2.1), so installed copies update. The released app replaced the local build in the MacBook's /Applications
 - [ ] Watch the first update from 0.2.1 to 0.2.2 on the older Mac, and the Local Network question in this build
+- [x] v0.2.3 (2026-11-29, from the MacBook): Google's current sign-in (Safari's name on its sign-in pages, Electron's
+      after a refusal, PR #7) and the hidden sidebar's peek fixes (PRs #6 and #8: no popping at the screen edge or
+      the resize border or over the traffic lights, no peek from ⌘S, toolbar in step, lights placed and timed)
+- [ ] Watch: check-app's "the split divider's handle sits in the gap" failed once (handle not visible), in the full
+      suite's first check right after the build, 2026-11-29; it then passed five runs in a row. Nothing in PR #8
+      touches the dividers. If it fails again, find why the handle layer is empty at that moment
 - [ ] Later: castLabs' redistribution terms for a public open-source browser (none found; EVS terms at signup)
 
 ## Review (2026-11-01, release 0.2.0)
