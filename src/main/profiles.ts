@@ -180,8 +180,9 @@ let electronUserAgent = "";
 
 /**
  * Removes "Electron/x.y.z" and our app name from the user agent: sites treat Bow like the plain Chrome Electron is
- * built on. One exception: Google's sign-in pages get Electron's own user agent (googleSignIn.ts), because Google
- * refuses a browser that says it is Chrome but fails desktop Chrome's checks. Must run before the first page loads.
+ * built on. One exception: Google's sign-in pages get Safari's user agent, or Electron's own after Google refused
+ * Safari's (googleSignIn.ts), because Google refuses a browser that says it is Chrome but fails desktop Chrome's checks.
+ * Must run before the first page loads.
  */
 export function useChromeUserAgent(): void {
   const appToken = ` ${app.getName()}/${app.getVersion()}`;
