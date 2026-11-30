@@ -541,6 +541,17 @@ Stock Electron answered a page's request for "com.widevine.alpha" with NotSuppor
 - [ ] Watch: check-app's "the split divider's handle sits in the gap" failed once (handle not visible), in the full
       suite's first check right after the build, 2026-11-29; it then passed five runs in a row. Nothing in PR #8
       touches the dividers. If it fails again, find why the handle layer is empty at that moment
+- [x] v0.2.4 (2026-11-30, from the MacBook): memory (PR #9). The owner's Bow showed a Twitch page at 4.3 GB after 28
+      hours: the page's own JavaScript (V8), not Bow, whose own processes own about 260 MB and whose page helpers stay
+      flat. Heavy pages (1 GB or more, own process) sleep after 5 minutes, Favorites sleep unless kept awake, tooltips
+      show a page's memory, a page that never sleeps and holds 2 GB or more gets a reload offer. Sharing Bow's own
+      pages' processes was measured at 30 to 40 MB saved and skipped (the owner's choice)
+- [ ] Watch: in the memory branch's first full suite (2026-11-30) check-windows timed out relaunching Bow and
+      check-live-folders lost its page ("Target page closed"); both passed alone and in the next two full runs, no
+      crash reports. If either comes back, look at what the relaunch waits for
+- [ ] Later: a page with a beforeunload handler (unsaved edits) can't be reloaded or left: Electron cancels the unload
+      without asking when nobody handles will-prevent-unload, so ⌘R and the heavy page's Reload do nothing there
+      (a reviewer's reading, not tried yet). Chrome asks "Leave site?"
 - [ ] Later: castLabs' redistribution terms for a public open-source browser (none found; EVS terms at signup)
 
 ## Review (2026-11-01, release 0.2.0)
