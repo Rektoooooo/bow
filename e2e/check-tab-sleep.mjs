@@ -174,6 +174,16 @@ fs.writeFileSync(path.join(outDir, "tab-sleep-task-manager.png"), await captureW
 check("Task Manager lists each awake page with its memory", readerLine !== undefined && /\d+ (MB|GB)/.test(readerLine.numbers), JSON.stringify(taskLines));
 check("and only awake pages", taskLines.every((line) => line.tabId !== "tab-local"));
 check("and Bow's own use", /Bow itself .* uses \d+/.test((await overlay.textContent(".task-summary")) ?? ""), await overlay.textContent(".task-summary"));
+// The minute timer measures every awake page the same way, and a page holding 1 GB or more sleeps after 5 minutes
+// unused (tabSleep.ts has the rule's tests). None of these small pages is heavy.
+const measured = await app.evaluate((_electron, modulePath) => {
+  const controller = process.mainModule.require(modulePath);
+  const pageKilobytes = controller.measureAwakePages();
+  return { pages: Object.fromEntries(pageKilobytes), heavy: controller.findHeavyTabIds(pageKilobytes) };
+}, path.join(appDir, "dist", "node", "main", "tabSleepController.js"));
+const measuredMegabytes = Object.values(measured.pages).map((kilobytes) => Math.round(kilobytes / 1024));
+check("the minute timer measures each awake page's memory", taskLines.every((line) => measured.pages[line.tabId] !== undefined) && measuredMegabytes.every((megabytes) => megabytes > 10), `${JSON.stringify(measured.pages)}`);
+check("and finds no heavy page among small ones", measured.heavy.length === 0, JSON.stringify(measured.heavy));
 await overlay.click(".task-line[data-tab-id='tab-reader'] .task-sleep");
 await sidebar.waitForTimeout(1500);
 check("its Sleep button puts the page to sleep", (await inPage("/three", "location.href")) === null);

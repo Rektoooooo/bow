@@ -310,7 +310,10 @@ export interface BrowserSettings {
    * means on.
    */
   areSnapshotsOn?: boolean;
-  /** Favorites never go to sleep by themselves (main/tabSleep.ts). Optional: missing means on. */
+  /**
+   * Favorites never go to sleep by themselves (main/tabSleep.ts). Optional: missing means off since 2026-11-30 (the
+   * user's choice: they sleep like other tabs); it meant on before.
+   */
   areFavoritesKeptAwake?: boolean;
   /**
    * The folder downloads are saved in (an absolute path on this Mac), or missing for the Mac's Downloads folder.

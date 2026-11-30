@@ -13,6 +13,7 @@
  *   Sleep Other Tabs → sleepOtherTabsNow() → findTabsAllowedToSleep → sleepTabView each → runtime push
  *   the last main window closes (mainWindows.ts) → sleepAudiblePagesNow() → pages playing sound sleep
  *   Library › Task Manager → collectTaskList() → taskList.buildTaskList
+ *   main.ts every minute → measureAwakePages() → findHeavyTabIds() → tabSleep.findTabsToSleep
  */
 import { app } from "electron";
 import { findTabsInUse } from "./activity";
@@ -23,6 +24,7 @@ import { buildTaskList } from "./taskList";
 import type { AwakePage, ProcessUse } from "./taskList";
 import { findWindowShowingTab, getShownTabIds, getSleepingTabIds, getTabViews, sleepTabView } from "./tabViews";
 import { getLiveContents } from "./liveContents";
+import { HEAVY_TAB_MEMORY_KILOBYTES } from "../shared/settings";
 import type { TaskListData } from "../shared/overlay";
 import type { ItemId } from "../shared/types";
 
@@ -96,6 +98,43 @@ export function canSleepNow(tabId: ItemId): boolean {
   const isAwake = getTabViews().has(tabId);
   const inUseTabIds = findInUseTabIds();
   return isAwake && findWindowShowingTab(tabId) === null && !inUseTabIds.includes(tabId);
+}
+
+/**
+ * What each awake page's process holds now, in kilobytes (pages of one site that share a process each count it whole).
+ * Electron measures the processor use since its last measuring too, so the Task Manager's next figure covers less time
+ * after this ran; it is still the recent use.
+ */
+export function measureAwakePages(): Map<ItemId, number> {
+  const kilobytesByProcess = new Map<number, number>();
+  for (const metric of app.getAppMetrics()) {
+    kilobytesByProcess.set(metric.pid, metric.memory.workingSetSize);
+  }
+  const kilobytesByTab = new Map<ItemId, number>();
+  for (const [tabId, view] of getTabViews()) {
+    const contents = getLiveContents(view);
+    if (contents === null) {
+      continue;
+    }
+    const kilobytes = kilobytesByProcess.get(contents.getOSProcessId());
+    if (kilobytes !== undefined) {
+      kilobytesByTab.set(tabId, kilobytes);
+    }
+  }
+  return kilobytesByTab;
+}
+
+/**
+ * The awake pages holding at least HEAVY_TAB_MEMORY_KILOBYTES: they sleep sooner (tabSleep.findTabsToSleep).
+ */
+export function findHeavyTabIds(pageKilobytes: Map<ItemId, number>): ItemId[] {
+  const heavyTabIds: ItemId[] = [];
+  for (const [tabId, kilobytes] of pageKilobytes) {
+    if (kilobytes >= HEAVY_TAB_MEMORY_KILOBYTES) {
+      heavyTabIds.push(tabId);
+    }
+  }
+  return heavyTabIds;
 }
 
 /**

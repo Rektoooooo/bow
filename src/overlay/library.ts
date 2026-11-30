@@ -923,12 +923,12 @@ function renderSettingsSection(body: HTMLElement, data: LibraryData): void {
     ),
     createSettingRow(
       "Sleep unused tabs after",
-      "A page you have not used for this long closes to free memory and wakes where you left it when you go back; its tab fades meanwhile. Pages on screen, playing sound or in a call stay awake, and so do the sites below.",
+      "A page you have not used for this long closes to free memory and wakes where you left it when you go back; its tab fades meanwhile. A page using 1 GB or more sleeps after 5 minutes. Pages on screen, playing sound or in a call stay awake, and so do the sites below.",
       createTabSleepSelect(data),
     ),
     createSettingRow(
       "Keep Favorites awake",
-      "Favorites are usually apps like mail and chat: kept awake, their unread counts keep coming. Pinned tabs sleep like others.",
+      "Off: Favorites sleep like other tabs and wake where they were. On: they stay awake, so a mail or chat app's unread counts keep coming.",
       createSwitch(data.areFavoritesKeptAwake, "Keep Favorites awake", (isOn) => dispatch({ type: "setFavoritesKeptAwake", isOn: isOn })),
     ),
     createSettingRow(

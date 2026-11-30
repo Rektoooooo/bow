@@ -116,7 +116,9 @@ Playwright's `dragAndDrop` and `click` on links that open a Peek hang in Electro
   (accelerators = Arc's shortcuts) and `appMenuCommands.ts`; the Command Bar's actions reuse them.
 - **Reconcile.** `syncTabViews()` (`tabViews.ts`) makes the web views match the state. Views are lazy: a tab gets a
   `WebContentsView` the first time it is shown, in its profile's session partition (`profiles.ts`). Pages unused for
-  "Sleep unused tabs after" (default 30 min; `tabSleep.ts` decides, Favorites and pages in use never) sleep:
+  "Sleep unused tabs after" (default 30 min; a page whose process holds 1 GB or more: 5 min, measured every minute by
+  `tabSleepController.measureAwakePages`; `tabSleep.ts` decides; pages in use never, Favorites only with "Keep
+  Favorites awake", off by default since 2026-11-30) sleep:
   `sleepTabView()` keeps the back/forward list with Chromium's page state and closes the page; the next view for that
   tab restores it (`navigationHistory.restore`). Saves are throttled (`STATE_SAVE_DELAY_MS`, flushed at `will-quit`)
   and the state push to the sidebars is coalesced per event-loop turn (a sidebar command flushes it first).
