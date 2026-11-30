@@ -160,8 +160,9 @@ export const HEAVY_TAB_MEMORY_KILOBYTES = 1024 * 1024;
 export const HEAVY_TAB_SLEEP_AFTER_MS = 5 * MINUTE_MS;
 
 /**
- * A page that cannot sleep (on screen, playing, in a call) and holds this much gets a notice offering to reload it
- * (heavyPageNotice.ts). Our choice: twice the heavy mark; the user's Twitch page reached 4.3 GB in a day (2026-11-30).
+ * A page that never sleeps (on screen, playing, in a call, kept awake) and holds this much gets a notice offering to
+ * reload it (heavyPageNotice.ts), offered again only after it fell under HEAVY_TAB_MEMORY_KILOBYTES. Our choice: twice
+ * the heavy mark; the user's Twitch page reached 4.3 GB in a day (2026-11-30).
  */
 export const HEAVY_PAGE_NOTICE_KILOBYTES = 2 * 1024 * 1024;
 

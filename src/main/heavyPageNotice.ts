@@ -1,36 +1,45 @@
 /**
  * WHY this file exists:
- *   The sidebar's notice for a page that holds a lot and cannot sleep: "Twitch uses 4.3 GB of memory · Reload". Bow
- *   never reloads it by itself (a stream or a call would stop); the user decides. heavyPages.ts decides which page.
+ *   The sidebar's notice for a page that holds a lot and never sleeps: "4.3 GB of memory used by Twitch · Reload"
+ *   (the size first, so a long title cut short still leaves the reason). Bow never reloads it by itself (a stream or a
+ *   call would stop); the user decides. heavyPages.ts decides which page.
  *
  * Data source:
- *   What each awake page uses and the pages in use (main.ts measures every minute), the tabs' titles (the state).
+ *   What each awake page uses and the pages in use (main.ts measures every minute), the awake pages (tabViews.ts), the
+ *   sleep rules and the tabs' titles (the state).
  *
  * Data flow:
- *   main.ts every minute → offerHeavyPageNotice(pageKilobytes, inUseTabIds) → sidebarNotice.offerSidebarNotice →
+ *   main.ts every minute → offerHeavyPageNotice(pageKilobytes, inUseTabIds) → tabSleep.findTabsThatNeverSleep →
+ *   heavyPages.findHeavyPageToOffer → sidebarNotice.offerSidebarNotice →
  *   Reload → the tab's page reloads and starts again from nothing; × or HEAVY_PAGE_NOTICE_SHOWN_MS → it goes
  */
 import { getState } from "./browserCore";
 import { findHeavyPageToOffer, keepOfferedWhileHeavy } from "./heavyPages";
 import { isSidebarNoticeShown, offerSidebarNotice } from "./sidebarNotice";
-import { getTabContents } from "./tabViews";
-import { HEAVY_PAGE_NOTICE_KILOBYTES, HEAVY_PAGE_NOTICE_SHOWN_MS } from "../shared/settings";
+import { findTabsThatNeverSleep } from "./tabSleep";
+import { getTabContents, getTabViews } from "./tabViews";
+import { HEAVY_PAGE_NOTICE_KILOBYTES, HEAVY_PAGE_NOTICE_SHOWN_MS, HEAVY_TAB_MEMORY_KILOBYTES } from "../shared/settings";
 import { formatMemory, KILOBYTES_PER_MEGABYTE } from "../shared/memoryText";
 import type { ItemId } from "../shared/types";
 
-/** Heavy pages offered already: not again until they are under the mark (reloaded, asleep, closed). */
+/**
+ * Heavy pages offered already: not again until they are under HEAVY_TAB_MEMORY_KILOBYTES (reloaded), asleep or closed.
+ * The lower mark keeps a page that swings around HEAVY_PAGE_NOTICE_KILOBYTES from being offered on every swing.
+ */
 let offeredTabIds = new Set<ItemId>();
 
 /**
- * Offers a reload for the heaviest page in use over HEAVY_PAGE_NOTICE_KILOBYTES, once per heavy spell of a page. Waits
- * while another notice is on screen (an Undo must not be pushed away).
+ * Offers a reload for the heaviest page that never sleeps over HEAVY_PAGE_NOTICE_KILOBYTES, once per heavy spell of a
+ * page. Waits while another notice is on screen (an Undo must not be pushed away).
  */
 export function offerHeavyPageNotice(pageKilobytes: Map<ItemId, number>, inUseTabIds: ItemId[]): void {
-  offeredTabIds = keepOfferedWhileHeavy(offeredTabIds, pageKilobytes, HEAVY_PAGE_NOTICE_KILOBYTES);
+  offeredTabIds = keepOfferedWhileHeavy(offeredTabIds, pageKilobytes, HEAVY_TAB_MEMORY_KILOBYTES);
   if (isSidebarNoticeShown()) {
     return;
   }
-  const tabId = findHeavyPageToOffer(pageKilobytes, inUseTabIds, offeredTabIds, HEAVY_PAGE_NOTICE_KILOBYTES);
+  const awakeTabIds = Array.from(getTabViews().keys());
+  const neverSleepingTabIds = findTabsThatNeverSleep(getState(), awakeTabIds, inUseTabIds);
+  const tabId = findHeavyPageToOffer(pageKilobytes, neverSleepingTabIds, offeredTabIds, HEAVY_PAGE_NOTICE_KILOBYTES);
   const item = tabId === null ? undefined : getState().items[tabId];
   if (tabId === null || item === undefined || item.kind !== "tab") {
     return;
@@ -39,7 +48,7 @@ export function offerHeavyPageNotice(pageKilobytes: Map<ItemId, number>, inUseTa
   const kilobytes = pageKilobytes.get(tabId) ?? 0;
   const megabytes = Math.round(kilobytes / KILOBYTES_PER_MEGABYTE);
   const name = item.customTitle ?? item.title;
-  offerSidebarNotice(`${name} uses ${formatMemory(megabytes)} of memory`, "Reload", () => reloadPage(tabId), HEAVY_PAGE_NOTICE_SHOWN_MS);
+  offerSidebarNotice(`${formatMemory(megabytes)} of memory used by ${name}`, "Reload", () => reloadPage(tabId), HEAVY_PAGE_NOTICE_SHOWN_MS);
 }
 
 /**

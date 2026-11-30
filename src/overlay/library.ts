@@ -912,7 +912,7 @@ function renderSettingsSection(body: HTMLElement, data: LibraryData): void {
     ),
     createSettingRow(
       "Sleep unused tabs after",
-      "A page you have not used for this long closes to free memory and wakes where you left it when you go back; its tab fades meanwhile. A page using 1 GB or more sleeps after 5 minutes. Pages on screen, playing sound or in a call stay awake, and so do the sites below.",
+      "A page you have not used for this long closes to free memory and wakes where you left it when you go back; its tab fades meanwhile. Unless this is Never, a page using 1 GB or more sleeps after 5 minutes. Pages on screen, playing sound or in a call stay awake, and so do the sites below.",
       createTabSleepSelect(data),
     ),
     createSettingRow(

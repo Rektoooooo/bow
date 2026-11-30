@@ -118,13 +118,13 @@ Playwright's `dragAndDrop` and `click` on links that open a Peek hang in Electro
 - **Reconcile.** `syncTabViews()` (`tabViews.ts`) makes the web views match the state. Views are lazy: a tab gets a
   `WebContentsView` the first time it is shown, in its profile's session partition (`profiles.ts`). Pages unused for
   "Sleep unused tabs after" (default 30 min; a page whose process holds 1 GB or more: 5 min, measured every minute by
-  `tabSleepController.measureAwakePages`; `tabSleep.ts` decides; pages in use never, Favorites only with "Keep
-  Favorites awake", off by default since 2026-11-30) sleep:
+  `tabSleepController.measureAwakePages`, which leaves out pages sharing a process; `tabSleep.ts` decides; pages in
+  use never, Favorites only with "Keep Favorites awake", off by default since 2026-11-30) sleep:
   `sleepTabView()` keeps the back/forward list with Chromium's page state and closes the page; the next view for that
   tab restores it (`navigationHistory.restore`). The same measuring feeds each tab's tooltip ("Memory: 640 MB",
-  `RuntimeState.pageMemoryMegabytes`), and a page that cannot sleep (in use) and holds 2 GB or more gets the
-  sidebar's notice offering a reload once per heavy spell (`heavyPageNotice.ts`, `heavyPages.ts`); Bow never reloads
-  a page by itself. Bow's own helpers in pages keep nothing that grows (a busy chat-like page measured flat, 2026-11-30). Saves are throttled (`STATE_SAVE_DELAY_MS`, flushed at `will-quit`)
+  `RuntimeState.pageMemoryMegabytes`), and a page that never sleeps (in use, kept awake, "Never";
+  `tabSleep.findTabsThatNeverSleep`) and holds 2 GB or more gets the sidebar's notice offering a reload, again only
+  after it fell under 1 GB (`heavyPageNotice.ts`, `heavyPages.ts`); Bow never reloads a page by itself. Bow's own helpers in pages keep nothing that grows (a busy chat-like page measured flat, 2026-11-30). Saves are throttled (`STATE_SAVE_DELAY_MS`, flushed at `will-quit`)
   and the state push to the sidebars is coalesced per event-loop turn (a sidebar command flushes it first).
 - **Floating UI** lives in one transparent overlay view (`overlay.ts` / `overlayController.ts`, pages in
   `src/overlay`): Command Bar, Library, site controls, Find, the Peek frame. Peek's page is its own view above it

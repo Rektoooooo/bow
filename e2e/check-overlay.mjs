@@ -1282,20 +1282,30 @@ await sidebar.waitForTimeout(300);
 check("moving away hides it", !(await overlayIsShown()));
 
 // An awake page's memory, measured every minute (main.ts): its tab's tooltip says it under the title, and the box grows
-// by a line. Set here instead of waiting for the timer.
+// by a line. Set here instead of waiting for the timer. The timer may replace the figure with a real one in between;
+// it runs once a minute, so a second try is safe from it.
 const selectedTabId = await selectedTabRow.getAttribute("data-item-id");
-await app.evaluate((_electron, { modulePath, tabId }) => process.mainModule.require(modulePath).setPageMemory({ [tabId]: 640 }), { modulePath: path.join(appDir, "dist", "node", "main", "browserCore.js"), tabId: selectedTabId });
-await sidebar.waitForTimeout(300);
-await sidebar.mouse.move(selectedRowBox.x + 40, selectedRowBox.y + selectedRowBox.height / 2);
-await sidebar.mouse.move(selectedRowBox.x + 42, selectedRowBox.y + selectedRowBox.height / 2);
-await overlay.waitForSelector(".tab-tooltip-memory", { timeout: 4000 }).catch(() => undefined);
-const memoryText = await overlay.$eval(".tab-tooltip-memory", (line) => line.textContent).catch(() => null);
-const memoryTooltipBounds = await app.evaluate(({ BrowserWindow }) => {
-  const window = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().endsWith("/renderer/index.html"));
-  const overlayView = window?.contentView.children.find((child) => child.webContents?.getURL().endsWith("/overlay/overlay.html"));
-  return overlayView === undefined ? null : overlayView.getBounds();
-});
-check("an awake tab's tooltip shows its page's memory, the box one line taller", memoryText === "Memory: 640 MB" && memoryTooltipBounds?.height === 59, `${memoryText} ${JSON.stringify(memoryTooltipBounds)}`);
+const readMemoryTooltip = async () => {
+  await app.evaluate((_electron, { modulePath, tabId }) => process.mainModule.require(modulePath).setPageMemory({ [tabId]: 640 }), { modulePath: path.join(appDir, "dist", "node", "main", "browserCore.js"), tabId: selectedTabId });
+  await sidebar.waitForTimeout(300);
+  await sidebar.mouse.move(selectedRowBox.x + 40, selectedRowBox.y + selectedRowBox.height / 2);
+  await sidebar.mouse.move(selectedRowBox.x + 42, selectedRowBox.y + selectedRowBox.height / 2);
+  await overlay.waitForSelector(".tab-tooltip-memory", { timeout: 4000 }).catch(() => undefined);
+  const text = await overlay.$eval(".tab-tooltip-memory", (line) => line.textContent).catch(() => null);
+  const bounds = await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().endsWith("/renderer/index.html"));
+    const overlayView = window?.contentView.children.find((child) => child.webContents?.getURL().endsWith("/overlay/overlay.html"));
+    return overlayView === undefined ? null : overlayView.getBounds();
+  });
+  return { text: text, bounds: bounds };
+};
+let memoryTooltip = await readMemoryTooltip();
+if (memoryTooltip.text !== "Memory: 640 MB") {
+  await sidebar.mouse.move(60, 20);
+  await sidebar.waitForTimeout(300);
+  memoryTooltip = await readMemoryTooltip();
+}
+check("an awake tab's tooltip shows its page's memory, the box one line taller", memoryTooltip.text === "Memory: 640 MB" && memoryTooltip.bounds?.height === 59, `${memoryTooltip.text} ${JSON.stringify(memoryTooltip.bounds)}`);
 await sidebar.mouse.move(60, 20);
 await sidebar.waitForTimeout(300);
 

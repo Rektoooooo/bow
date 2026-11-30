@@ -185,9 +185,16 @@ const measured = await app.evaluate((_electron, modulePath) => {
 const measuredMegabytes = Object.values(measured.pages).map((kilobytes) => Math.round(kilobytes / 1024));
 check("the minute timer measures each awake page's memory", taskLines.every((line) => measured.pages[line.tabId] !== undefined) && measuredMegabytes.every((megabytes) => megabytes > 10), `${JSON.stringify(measured.pages)}`);
 check("and finds no heavy page among small ones", measured.heavy.length === 0, JSON.stringify(measured.heavy));
+// A tooltip's figure belongs to an awake page: a page put to sleep loses it at once, not at the next measuring.
+const browserCorePath = path.join(appDir, "dist", "node", "main", "browserCore.js");
+const readerMemory = () => app.evaluate((_electron, modulePath) => process.mainModule.require(modulePath).collectRuntimeState().pageMemoryMegabytes["tab-reader"] ?? null, browserCorePath);
+await app.evaluate((_electron, modulePath) => process.mainModule.require(modulePath).setPageMemory({ "tab-reader": 300 }), browserCorePath);
+const memoryWhileAwake = await readerMemory();
 await overlay.click(".task-line[data-tab-id='tab-reader'] .task-sleep");
 await sidebar.waitForTimeout(1500);
 check("its Sleep button puts the page to sleep", (await inPage("/three", "location.href")) === null);
+const memoryAsleep = await readerMemory();
+check("and its tooltip's memory figure goes with it", memoryWhileAwake === 300 && memoryAsleep === null, `${memoryWhileAwake} → ${memoryAsleep}`);
 await overlay.press("body", "Escape");
 
 // A heavy page that cannot sleep (here: on screen) gets the sidebar's notice offering a reload, once per heavy spell
@@ -202,7 +209,7 @@ await sidebar.waitForSelector("#sidebar-notice:not([hidden])", { timeout: 3000 }
 const noticeText = await sidebar.textContent("#sidebar-notice .sidebar-notice-text").catch(() => null);
 const noticeButton = await sidebar.textContent("#sidebar-notice .sidebar-notice-button").catch(() => null);
 const localTitle = (await sidebar.evaluate(() => window.browserApi.getState())).items["tab-local"].title;
-check("a heavy page on screen gets a notice offering to reload it", noticeText === `${localTitle} uses 3.0 GB of memory` && noticeButton === "Reload", `${noticeText} / ${noticeButton}`);
+check("a heavy page on screen gets a notice offering to reload it", noticeText === `3.0 GB of memory used by ${localTitle}` && noticeButton === "Reload", `${noticeText} / ${noticeButton}`);
 await sidebar.click("#sidebar-notice .sidebar-notice-button");
 await sidebar.waitForTimeout(1500);
 const reloadedAt = await inPage("/local", "performance.timeOrigin");

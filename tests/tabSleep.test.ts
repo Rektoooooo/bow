@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_TAB_SLEEP_AFTER_MS, HEAVY_TAB_SLEEP_AFTER_MS, MINUTE_MS } from "../src/shared/settings";
 import type { BrowserState, ItemId } from "../src/shared/types";
-import { findTabsAllowedToSleep, findTabsToSleep, isKeptAwake, readTabSleepAfter, setFavoritesKeptAwake, setSiteKeptAwake, setTabSleepAfter } from "../src/main/tabSleep";
+import { findTabsAllowedToSleep, findTabsThatNeverSleep, findTabsToSleep, isKeptAwake, readTabSleepAfter, setFavoritesKeptAwake, setSiteKeptAwake, setTabSleepAfter } from "../src/main/tabSleep";
 import { ONE_PM, openTabs } from "./builders";
 
 /** Sets one tab's lastActiveAt, as auto-archive's minute refresh would have left it. */
@@ -129,5 +129,16 @@ describe("keeping pages awake", () => {
   it("Sleep Other Tabs may put recently used pages to sleep, but not pages in use or kept awake", () => {
     const recent = lastUsedAt(setSiteKeptAwake(state, "example.net", true), newsTab, now);
     expect(findTabsAllowedToSleep(recent, awakeTabIds, [mailTab])).toEqual([newsTab]);
+  });
+
+  it("the pages that never sleep are the ones in use, kept awake, or Favorites kept awake", () => {
+    expect(findTabsThatNeverSleep(state, awakeTabIds, [newsTab])).toEqual([newsTab]);
+    const kept = setFavoritesKeptAwake(setSiteKeptAwake(state, "example.com", true), true);
+    expect(findTabsThatNeverSleep(kept, awakeTabIds, [])).toEqual([mailTab, favoriteTab]);
+  });
+
+  it("with Never, every awake page never sleeps", () => {
+    const never = setTabSleepAfter(state, null);
+    expect(findTabsThatNeverSleep(never, awakeTabIds, [])).toEqual(awakeTabIds);
   });
 });

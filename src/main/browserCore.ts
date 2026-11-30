@@ -43,6 +43,7 @@ import {
   getShownTabIds,
   getSleepingTabIds,
   getTabIdsShownElsewhere,
+  getTabViews,
   layoutShownTabViews,
   requestTabsMoveToWindow,
   setEditorOpen,
@@ -281,11 +282,29 @@ let pageMemoryMegabytes: Record<ItemId, number> = {};
 let sidebarNotice: { message: string; buttonLabel: string } | null = null;
 
 /**
- * Sets what each awake page uses; the sidebar hears about it with the next runtime push.
+ * Sets what each awake page uses; the sidebar hears about a change with the next runtime push.
  */
 export function setPageMemory(megabytesByTab: Record<ItemId, number>): void {
+  if (JSON.stringify(megabytesByTab) === JSON.stringify(pageMemoryMegabytes)) {
+    return;
+  }
   pageMemoryMegabytes = megabytesByTab;
   scheduleRuntimePush();
+}
+
+/**
+ * The measured pages that are still awake: a page put to sleep since the last measuring (by the timer, Sleep Tab or
+ * the Task Manager) loses its figure at once instead of keeping it on its faded tab until the next minute.
+ */
+function collectAwakePageMemory(): Record<ItemId, number> {
+  const awakeTabViews = getTabViews();
+  const awakeMemory: Record<ItemId, number> = {};
+  for (const [tabId, megabytes] of Object.entries(pageMemoryMegabytes)) {
+    if (awakeTabViews.has(tabId)) {
+      awakeMemory[tabId] = megabytes;
+    }
+  }
+  return awakeMemory;
 }
 
 /**
@@ -726,7 +745,7 @@ export function collectRuntimeState(windowId: WindowId = currentState.focusedWin
     updateReadyVersion: updateReadyVersion,
     sleepingTabIds: getSleepingTabIds(),
     archivingSoon: archivingSoon,
-    pageMemoryMegabytes: pageMemoryMegabytes,
+    pageMemoryMegabytes: collectAwakePageMemory(),
     notice: sidebarNotice,
   };
 }

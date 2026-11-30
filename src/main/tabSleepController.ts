@@ -67,7 +67,8 @@ export function sleepOtherTabsNow(): number {
 /**
  * Every main window closed (Bow keeps running, like other Mac apps): pages still playing sound go to sleep, since
  * nothing on screen could stop them any more. The page in picture in picture plays on in its own window, and a page in
- * a call refuses (sleepTabView). Every other page stays awake, so a Favorite's notifications keep coming.
+ * a call refuses (sleepTabView). Every other page stays awake until the timer's rules say otherwise, so a mail page's
+ * notifications keep coming meanwhile.
  */
 export function sleepAudiblePagesNow(): void {
   const pictureInPictureTabId = getPictureInPictureTabId();
@@ -101,25 +102,36 @@ export function canSleepNow(tabId: ItemId): boolean {
 }
 
 /**
- * What each awake page's process holds now, in kilobytes (pages of one site that share a process each count it whole).
- * Electron measures the processor use since its last measuring too, so the Task Manager's next figure covers less time
- * after this ran; it is still the recent use.
+ * What each awake page's process holds now, in kilobytes, for the pages that have a process of their own. Pages that
+ * share one (Chromium may put pages of one site together) are left out: the process's figure is no one page's, and
+ * sleeping or reloading one of them frees little, so they get neither the heavy rule, the reload offer nor a tooltip
+ * figure (the Task Manager marks them as shared). Electron measures the processor use since its last measuring too,
+ * so the Task Manager's next figure covers less time after this ran; it is still the recent use.
  */
 export function measureAwakePages(): Map<ItemId, number> {
   const kilobytesByProcess = new Map<number, number>();
   for (const metric of app.getAppMetrics()) {
     kilobytesByProcess.set(metric.pid, metric.memory.workingSetSize);
   }
-  const kilobytesByTab = new Map<ItemId, number>();
+  const tabIdsByProcess = new Map<number, ItemId[]>();
   for (const [tabId, view] of getTabViews()) {
     const contents = getLiveContents(view);
     if (contents === null) {
       continue;
     }
-    const kilobytes = kilobytesByProcess.get(contents.getOSProcessId());
-    if (kilobytes !== undefined) {
-      kilobytesByTab.set(tabId, kilobytes);
+    const processId = contents.getOSProcessId();
+    const tabIdsInProcess = tabIdsByProcess.get(processId) ?? [];
+    tabIdsInProcess.push(tabId);
+    tabIdsByProcess.set(processId, tabIdsInProcess);
+  }
+  const kilobytesByTab = new Map<ItemId, number>();
+  for (const [processId, tabIdsInProcess] of tabIdsByProcess) {
+    const kilobytes = kilobytesByProcess.get(processId);
+    const onlyTabId = tabIdsInProcess[0];
+    if (kilobytes === undefined || onlyTabId === undefined || tabIdsInProcess.length > 1) {
+      continue;
     }
+    kilobytesByTab.set(onlyTabId, kilobytes);
   }
   return kilobytesByTab;
 }

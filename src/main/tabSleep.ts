@@ -14,6 +14,7 @@
  * Data flow:
  *   main.ts every minute → findTabsToSleep(state, awakeTabIds, inUseTabIds, now, heavyTabIds) → tabViews.sleepTabView
  *   Sleep Other Tabs → findTabsAllowedToSleep(state, awakeTabIds, inUseTabIds) → tabViews.sleepTabView(tabId)
+ *   heavyPageNotice.ts every minute → findTabsThatNeverSleep(state, awakeTabIds, inUseTabIds) → heavyPages.ts
  *
  * Rules: pure. Favorites sleep like other tabs unless the user keeps them awake ("Keep Favorites awake", for mail and
  * chat apps whose unread counts should keep coming; off by default since 2026-11-30, the user's choice); pinned tabs
@@ -64,6 +65,20 @@ export function findTabsAllowedToSleep(state: BrowserState, awakeTabIds: ItemId[
     }
     return !isKeptAwake(state, item.url);
   });
+}
+
+/**
+ * The awake pages the timer never puts to sleep: in use, on the Keep Awake list, Favorites while they stay awake, or
+ * every page when the setting is "Never". A heavy one of these gets the offer to reload (heavyPages.ts), since it
+ * would otherwise keep growing.
+ * Example: a chat site on the Keep Awake list, in the background → it is one of them
+ */
+export function findTabsThatNeverSleep(state: BrowserState, awakeTabIds: ItemId[], inUseTabIds: ItemId[]): ItemId[] {
+  if (readTabSleepAfter(state.settings) === null) {
+    return awakeTabIds;
+  }
+  const allowedTabIds = new Set(findTabsAllowedToSleep(state, awakeTabIds, inUseTabIds));
+  return awakeTabIds.filter((tabId) => !allowedTabIds.has(tabId));
 }
 
 /**
