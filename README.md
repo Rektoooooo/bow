@@ -206,11 +206,11 @@ source never updates itself.
   (⌃⌥⌘→ / ←).
 - **Sleeping tabs**: a page you have not used for 30 minutes (Library › Settings: 15 minutes to 2 hours, or never)
   closes to free its memory, about 80 MB each, and wakes where you left it, scroll position, form values and Back
-  included, when you go back; its tab fades meanwhile. A page using 1 GB or more sleeps after 5 minutes. Pages on
-  screen, playing sound, in a call or sharing the screen stay awake, and so does any site you keep awake (Control
-  Center, a tab's menu), and Favorites if you switch that on. A page that stays awake and holds 2 GB or more gets an
-  offer to reload it; Bow never reloads one by itself. Sleep Tab and Sleep Other Tabs free memory at once; a tab's
-  tooltip says what its page uses, and **Tabs › Task Manager** shows every awake page.
+  included, when you go back; its tab fades meanwhile. Unless that is set to never, a page using 1 GB or more sleeps
+  after 5 minutes. Pages on screen, playing sound, in a call or sharing the screen stay awake, and so does any site
+  you keep awake (Control Center, a tab's menu), and Favorites if you switch that on. A page that stays awake and
+  holds 2 GB or more gets an offer to reload it; Bow never reloads one by itself. Sleep Tab and Sleep Other Tabs free
+  memory at once; a tab's tooltip says what its page uses, and **Tabs › Task Manager** shows every awake page.
 - **Back where you were after a restart or a crash**: each tab's Back list and scroll position are saved every few
   seconds, so a page opens scrolled where you left it (not for profiles that forget their site data). The sidebar
   itself is saved within half a second of every change, and Library › Settings keeps hourly copies.

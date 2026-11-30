@@ -294,7 +294,8 @@ export function setPageMemory(megabytesByTab: Record<ItemId, number>): void {
 
 /**
  * The measured pages that are still awake: a page put to sleep since the last measuring (by the timer, Sleep Tab or
- * the Task Manager) loses its figure at once instead of keeping it on its faded tab until the next minute.
+ * the Task Manager) loses its figure at once instead of keeping it on its faded tab until the next minute. One woken
+ * again within that minute shows its figure from before it slept until the next measuring.
  */
 function collectAwakePageMemory(): Record<ItemId, number> {
   const awakeTabViews = getTabViews();

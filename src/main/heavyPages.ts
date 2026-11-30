@@ -11,6 +11,7 @@
  *
  * Data flow:
  *   heavyPageNotice.offerHeavyPageNotice → keepOfferedWhileHeavy() → findHeavyPageToOffer() → the notice
+ *   (the offered pages: tab id → the mark it must fall under before it may be offered again)
  *
  * Rules: pure.
  */
@@ -21,7 +22,7 @@ import type { ItemId } from "../shared/types";
  * offered yet, or null. Any other heavy page sleeps soon instead (tabSleep.ts), so it is never offered.
  * Example: Twitch at 4.4 GB on screen, offered never → Twitch's tab id
  */
-export function findHeavyPageToOffer(pageKilobytes: Map<ItemId, number>, neverSleepingTabIds: ItemId[], offeredTabIds: ReadonlySet<ItemId>, minimumKilobytes: number): ItemId | null {
+export function findHeavyPageToOffer(pageKilobytes: Map<ItemId, number>, neverSleepingTabIds: ItemId[], offeredTabIds: ReadonlyMap<ItemId, number>, minimumKilobytes: number): ItemId | null {
   let heaviestTabId: ItemId | null = null;
   let heaviestKilobytes = 0;
   for (const tabId of neverSleepingTabIds) {
@@ -38,17 +39,23 @@ export function findHeavyPageToOffer(pageKilobytes: Map<ItemId, number>, neverSl
 }
 
 /**
- * The offered pages that still hold at least releaseKilobytes. The caller passes a mark well under the offer's, so a
- * page swinging around the offer's mark is not offered again on every swing; one that was reloaded (under the lower
- * mark), went to sleep or closed may be offered again once it grows back. A copy; the input stays as it was.
+ * The offered pages to keep, each with the mark it must fall under before it may be offered again (heavyPageNotice.ts
+ * sets a mark well under the offer's after the notice, so a page swinging around the offer's mark is not offered on
+ * every swing, and the offer's own mark after a Reload). A page without a measurement is kept while it is awake (it
+ * may share its process for a moment) and forgotten once it slept or closed: it comes back as a fresh page. A copy;
+ * the input stays as it was.
+ * Example: offered with a 1 GB mark, measured 1.9 GB → kept; measured 0.8 GB → forgotten
  */
-export function keepOfferedWhileHeavy(offeredTabIds: ReadonlySet<ItemId>, pageKilobytes: Map<ItemId, number>, releaseKilobytes: number): Set<ItemId> {
-  const stillHeavy = new Set<ItemId>();
-  for (const tabId of offeredTabIds) {
+export function keepOfferedWhileHeavy(offeredTabIds: ReadonlyMap<ItemId, number>, pageKilobytes: Map<ItemId, number>, awakeTabIds: ItemId[]): Map<ItemId, number> {
+  const awakeTabSet = new Set(awakeTabIds);
+  const stillOffered = new Map<ItemId, number>();
+  for (const [tabId, releaseKilobytes] of offeredTabIds) {
     const kilobytes = pageKilobytes.get(tabId);
-    if (kilobytes !== undefined && kilobytes >= releaseKilobytes) {
-      stillHeavy.add(tabId);
+    const isAwakeWithoutMeasurement = kilobytes === undefined && awakeTabSet.has(tabId);
+    const isStillHeavy = kilobytes !== undefined && kilobytes >= releaseKilobytes;
+    if (isAwakeWithoutMeasurement || isStillHeavy) {
+      stillOffered.set(tabId, releaseKilobytes);
     }
   }
-  return stillHeavy;
+  return stillOffered;
 }

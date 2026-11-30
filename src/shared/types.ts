@@ -584,8 +584,8 @@ export interface RuntimeState {
   /** Today tabs that archive soon, with the minutes left (autoArchive.ts findTabsArchivingSoon): their rows say so. */
   archivingSoon: Record<ItemId, number>;
   /**
-   * Each awake page's memory in megabytes, measured every minute (main.ts, tabSleepController.measureAwakePages): a
-   * tab's tooltip shows it.
+   * The memory of each awake page that has a process of its own, in megabytes, measured every minute (main.ts,
+   * tabSleepController.measureAwakePages): a tab's tooltip shows it.
    */
   pageMemoryMegabytes: Record<ItemId, number>;
   /**

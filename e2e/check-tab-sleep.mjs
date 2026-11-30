@@ -202,8 +202,8 @@ await overlay.press("body", "Escape");
 await dispatch({ type: "selectTab", tabId: "tab-local" });
 await sidebar.waitForTimeout(1500);
 const loadedAt = await inPage("/local", "performance.timeOrigin");
-const offerHeavyNotice = () =>
-  app.evaluate((_electron, modulePath) => process.mainModule.require(modulePath).offerHeavyPageNotice(new Map([["tab-local", 3 * 1024 * 1024]]), ["tab-local"]), path.join(appDir, "dist", "node", "main", "heavyPageNotice.js"));
+const offerHeavyNotice = (kilobytes = 3 * 1024 * 1024) =>
+  app.evaluate((_electron, { modulePath, size }) => process.mainModule.require(modulePath).offerHeavyPageNotice(new Map([["tab-local", size]]), ["tab-local"]), { modulePath: path.join(appDir, "dist", "node", "main", "heavyPageNotice.js"), size: kilobytes });
 await offerHeavyNotice();
 await sidebar.waitForSelector("#sidebar-notice:not([hidden])", { timeout: 3000 }).catch(() => undefined);
 const noticeText = await sidebar.textContent("#sidebar-notice .sidebar-notice-text").catch(() => null);
@@ -217,6 +217,12 @@ check("its Reload loads the page again", loadedAt !== null && reloadedAt !== nul
 await offerHeavyNotice();
 await sidebar.waitForTimeout(400);
 check("and a page that is still heavy is not offered twice", await sidebar.evaluate(() => document.getElementById("sidebar-notice").hidden));
+// After its Reload the page starts over: once measured under the offer's 2 GB (here 1.5 GB, still over the 1 GB that
+// holds back a page that was only offered), it may be offered again when it grows back.
+await offerHeavyNotice(1.5 * 1024 * 1024);
+await offerHeavyNotice();
+await sidebar.waitForSelector("#sidebar-notice:not([hidden])", { timeout: 3000 }).catch(() => undefined);
+check("a reloaded page that grows back after shrinking is offered again", !(await sidebar.evaluate(() => document.getElementById("sidebar-notice").hidden)));
 
 // A crash: the app is killed (no quit, nothing saved on the way out). Started again, a page comes back scrolled where
 // it was, from the back/forward lists Bow saves every few seconds (tabHistoryStore.ts).

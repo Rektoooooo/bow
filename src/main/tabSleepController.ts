@@ -105,7 +105,10 @@ export function canSleepNow(tabId: ItemId): boolean {
  * What each awake page's process holds now, in kilobytes, for the pages that have a process of their own. Pages that
  * share one (Chromium may put pages of one site together) are left out: the process's figure is no one page's, and
  * sleeping or reloading one of them frees little, so they get neither the heavy rule, the reload offer nor a tooltip
- * figure (the Task Manager marks them as shared). Electron measures the processor use since its last measuring too,
+ * figure (the Task Manager marks them as shared). Sharing is rare: two tabs of one site each had their own process
+ * (check-tab-sleep, 2026-11-30), so the heavy rule rarely misses a page through it. Only tabs are counted, so a sized
+ * popup in its opener's process (windowOpenRule.ts) adds to that tab's figure while it is open. Electron measures the
+ * processor use since its last measuring too,
  * so the Task Manager's next figure covers less time after this ran; it is still the recent use.
  */
 export function measureAwakePages(): Map<ItemId, number> {

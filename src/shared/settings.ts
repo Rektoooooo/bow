@@ -151,8 +151,9 @@ export const DEFAULT_TAB_SLEEP_AFTER_MS = 30 * MINUTE_MS;
 
 /**
  * A page whose process holds this much (Electron's getAppMetrics) sleeps after HEAVY_TAB_SLEEP_AFTER_MS unused instead
- * of "Sleep unused tabs after". Our choice: most pages hold 100 to 600 MB, and one live Twitch page held 4.3 GB after a
- * day (the user's Mac, 2026-11-30).
+ * of "Sleep unused tabs after"; a page offered a reload (HEAVY_PAGE_NOTICE_KILOBYTES) must fall under it before it is
+ * offered again. Our choice: most pages hold 100 to 600 MB, and one live Twitch page held 4.3 GB after a day (the
+ * user's Mac, 2026-11-30).
  */
 export const HEAVY_TAB_MEMORY_KILOBYTES = 1024 * 1024;
 

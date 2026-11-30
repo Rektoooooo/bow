@@ -23,28 +23,30 @@ import { formatMemory, KILOBYTES_PER_MEGABYTE } from "../shared/memoryText";
 import type { ItemId } from "../shared/types";
 
 /**
- * Heavy pages offered already: not again until they are under HEAVY_TAB_MEMORY_KILOBYTES (reloaded), asleep or closed.
- * The lower mark keeps a page that swings around HEAVY_PAGE_NOTICE_KILOBYTES from being offered on every swing.
+ * Heavy pages offered already, each with the mark it must fall under before it may be offered again:
+ * HEAVY_TAB_MEMORY_KILOBYTES after the notice (a page swinging around HEAVY_PAGE_NOTICE_KILOBYTES is not offered on
+ * every swing), HEAVY_PAGE_NOTICE_KILOBYTES after its Reload (the page starts over, but its process may hand memory back
+ * slowly, so not before one measuring under the offer's mark). Asleep or closed: forgotten.
  */
-let offeredTabIds = new Set<ItemId>();
+let offeredTabIds = new Map<ItemId, number>();
 
 /**
  * Offers a reload for the heaviest page that never sleeps over HEAVY_PAGE_NOTICE_KILOBYTES, once per heavy spell of a
  * page. Waits while another notice is on screen (an Undo must not be pushed away).
  */
 export function offerHeavyPageNotice(pageKilobytes: Map<ItemId, number>, inUseTabIds: ItemId[]): void {
-  offeredTabIds = keepOfferedWhileHeavy(offeredTabIds, pageKilobytes, HEAVY_TAB_MEMORY_KILOBYTES);
+  const awakeTabIds = Array.from(getTabViews().keys());
+  offeredTabIds = keepOfferedWhileHeavy(offeredTabIds, pageKilobytes, awakeTabIds);
   if (isSidebarNoticeShown()) {
     return;
   }
-  const awakeTabIds = Array.from(getTabViews().keys());
   const neverSleepingTabIds = findTabsThatNeverSleep(getState(), awakeTabIds, inUseTabIds);
   const tabId = findHeavyPageToOffer(pageKilobytes, neverSleepingTabIds, offeredTabIds, HEAVY_PAGE_NOTICE_KILOBYTES);
   const item = tabId === null ? undefined : getState().items[tabId];
   if (tabId === null || item === undefined || item.kind !== "tab") {
     return;
   }
-  offeredTabIds.add(tabId);
+  offeredTabIds.set(tabId, HEAVY_TAB_MEMORY_KILOBYTES);
   const kilobytes = pageKilobytes.get(tabId) ?? 0;
   const megabytes = Math.round(kilobytes / KILOBYTES_PER_MEGABYTE);
   const name = item.customTitle ?? item.title;
@@ -53,9 +55,15 @@ export function offerHeavyPageNotice(pageKilobytes: Map<ItemId, number>, inUseTa
 
 /**
  * The notice's Reload: the tab's page loads again, which frees what it held (nothing happens if it went to sleep or
- * closed meanwhile).
+ * closed meanwhile). The page starts over, so it may be offered again once a measuring finds it under the offer's mark.
  */
 function reloadPage(tabId: ItemId): void {
   const contents = getTabContents(tabId);
-  contents?.reload();
+  if (contents === null) {
+    return;
+  }
+  if (offeredTabIds.has(tabId)) {
+    offeredTabIds.set(tabId, HEAVY_PAGE_NOTICE_KILOBYTES);
+  }
+  contents.reload();
 }
