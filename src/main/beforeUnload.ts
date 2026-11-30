@@ -13,19 +13,25 @@
  *
  *   Pages Bow closes itself are not asked: closing a tab, a Peek or a Little Window, putting a tab to sleep and quitting
  *   close the page with webContents.close(), which skips `beforeunload` (tried). That stays as it was, on purpose.
+ *   Quitting closes a popup's window, which does run its `beforeunload`; that page is let go without a sheet too, like
+ *   the tabs. A Stay there would cancel the quit halfway: windows already closed, and Bow still marked as quitting
+ *   (mainWindows.ts), so a page closing itself would no longer close its tab and the next quit would skip forgetting a
+ *   profile's site data.
  *
  * Data source:
  *   The `will-prevent-unload` event of tab pages (tabViews.ts), the Peek's page (peek.ts), Little Window pages
  *   (littleWindow.ts) and the popups they open (windowOpenRule.ts).
  *
  * Data flow:
- *   the page's beforeunload asks to stay → Chromium → `will-prevent-unload` → askToLeave() → findWindowHolding() →
- *   dialog.showMessageBoxSync(window, …) → Leave: event.preventDefault(), the unload goes on; Stay: nothing, Electron
- *   cancels the unload
+ *   the page's beforeunload asks to stay → Chromium → `will-prevent-unload` → askToLeave() → while quitting: let go;
+ *   otherwise findWindowHolding() → dialog.showMessageBoxSync(window, …) → Leave: event.preventDefault(), the unload
+ *   goes on; Stay: nothing, Electron cancels the unload
+ *   (tabViews.ts counts a Leave as the user's input, for the pinned tab's rule that a clicked link opens a Peek)
  */
 import { BrowserWindow, dialog } from "electron";
 import type { Event, WebContents } from "electron";
 import { findMainWindowShowingTab, getWindow } from "./browserCore";
+import { isAppQuitting } from "./mainWindows";
 import { findPageHost } from "./pageHosts";
 import { findTabIdOfContents } from "./tabViews";
 
@@ -72,10 +78,14 @@ function findWindowHolding(contents: WebContents): BrowserWindow | null {
 }
 
 /**
- * Asks whether to leave a page that wants to stay. Without a window to ask on, or while another sheet is open, the
- * page stays: nothing is lost that way.
+ * Asks whether to leave a page that wants to stay. While quitting the page goes without asking (see the header).
+ * Without a window to ask on, or while another sheet is open, the page stays: nothing is lost that way.
  */
 function askToLeave(contents: WebContents, event: Event): void {
+  if (isAppQuitting()) {
+    event.preventDefault();
+    return;
+  }
   const window = findWindowHolding(contents);
   if (isAsking || window === null || window.isDestroyed()) {
     return;

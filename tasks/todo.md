@@ -552,7 +552,9 @@ Stock Electron answered a page's request for "com.widevine.alpha" with NotSuppor
 - [x] A page with a beforeunload handler (unsaved edits) couldn't be reloaded or left: Electron cancelled the unload
       without asking (tried 2026-11-30: ⌘R, the heavy page's Reload, ⌘L, links, Back, a Peek's ⌘R, a Little Window's
       reload; a popup with typing could not be closed and kept ⌘Q from quitting). `beforeUnload.ts` asks Leave / Stay
-      on the page's window, like Chrome's "Leave site?" (check-before-unload)
+      on the page's window, like Chrome's "Leave site?"; quitting lets a popup go without asking, like the tabs
+      (check-before-unload)
+- [ ] Later: popups opened by a popup are not watched (windowOpenRule.ts): theirs still block silently
 - [ ] Later, the owner's call: Bow closes a tab, Peek or Little Window and quits without running the page's
       beforeunload (Chrome asks when a tab with unsaved changes closes), and a tab with unsaved changes can go to
       sleep, which keeps a form's fields but not an editor's own state (Chrome's Memory Saver skips pages the user

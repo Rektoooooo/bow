@@ -7,7 +7,10 @@
 //   a link in the page and Back go on, in a tab, a Peek, a Little Window and a popup, each asked on its own window;
 // - pages Bow closes itself are not asked and their beforeunload never runs: closing a tab, a Peek or a Little Window,
 //   putting a tab to sleep, quitting with a tab that has unsaved changes;
-// - quitting with such a popup asks once: Stay keeps Bow running, Leave quits;
+// - a Peek that became a tab asks once, not twice;
+// - a link clicked in a pinned tab still opens a Peek when Leave is answered slowly (the sheet comes between the click
+//   and the navigation), and the pinned page keeps its typing;
+// - quitting with such a popup asks nothing either: Bow quits (a Stay would leave it half quit);
 // - nothing of this made the main process log an error.
 // The sheet is replaced here by a stand-in that records where it was asked and answers as told (a real sheet waits
 // for a click). Pages come from a local server that counts their loads and the beforeunload events they report.
@@ -112,7 +115,8 @@ const requireMain = (name, run, argument) =>
   });
 
 // The sheet's stand-in: records the window it was put on and what it said, prints it (so a sheet during quitting is
-// seen too), and answers with globalThis.leaveAnswer (0 Leave, 1 Stay). Errors in the main process are printed too.
+// seen too), and answers with globalThis.leaveAnswer (0 Leave, 1 Stay) after globalThis.leaveDelayMs. Errors in the
+// main process are printed too.
 const LEAVE = 0;
 const STAY = 1;
 await app.evaluate(({ dialog }) => {
@@ -121,7 +125,13 @@ await app.evaluate(({ dialog }) => {
   process.on("unhandledRejection", printError);
   globalThis.leaveSheets = [];
   globalThis.leaveAnswer = 1;
+  globalThis.leaveDelayMs = 0;
   dialog.showMessageBoxSync = (...parts) => {
+    // A person reads the sheet before answering, and the main process waits meanwhile, as with the real sheet.
+    const answerAt = Date.now() + globalThis.leaveDelayMs;
+    while (Date.now() < answerAt) {
+      // waiting, like the sheet
+    }
     const options = parts.at(-1);
     const window = parts.length > 1 ? parts[0] : null;
     const sheet = { windowUrl: window?.webContents.getURL() ?? null, message: options.message, detail: options.detail, buttons: options.buttons };
@@ -319,7 +329,7 @@ const littleClosed = await waitFor("the Little Window to close", async () => (aw
 await pause(500);
 check("closing a Little Window with unsaved changes asks nothing", littleClosed && (await sheets()).length === 9 && beforeUnloadCount("little") === littleBeforeUnloads, `${(await sheets()).length} sheets, ${beforeUnloadCount("little") - littleBeforeUnloads} beforeunload`);
 
-// ---------- 7. A sign-in popup: closing it, then quitting with it open ----------
+// ---------- 7. A sign-in popup: Stay and Leave when it closes ----------
 const popupWindowCount = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((window) => window.webContents.getURL().includes("n=popup")).length);
 const closePopupWindow = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().includes("n=popup"))?.close());
 await dispatch({ type: "openTab", typedText: `${origin}/editor?n=opener` });
@@ -339,31 +349,62 @@ await answerWith(LEAVE);
 await closePopupWindow();
 check("Leave: the popup closes", await waitFor("the popup to close", async () => (await popupWindowCount()) === 0), `${(await sheets()).length} sheets`);
 
-// Quitting with a popup and a tab that both have unsaved changes: only the popup asks (Bow closes its tabs' pages
-// without asking them). Stay keeps Bow running; Leave quits.
+// ---------- 8. A Peek that became a tab asks once ----------
+const sheetsBeforePeekTab = (await sheets()).length;
+await requireMain("peek", (module, url) => module.openPeek(url, null), `${origin}/editor?n=peektab`);
+await waitFor("the Peek's page", () => loadsOf("peektab") === 1);
+await requireMain("peek", (module) => module.openPeekAsTab());
+await waitFor("the Peek as a tab", async () => (await getState()).items[await selectedTabId()]?.url === `${origin}/editor?n=peektab`);
+await typeInto("peektab");
+await pressMenuItem("Reload Page");
+const peekTabReloaded = await waitFor("the reload", () => loadsOf("peektab") === 2);
+await pause(800);
+check("a Peek that became a tab asks once, and Leave reloads it", peekTabReloaded && (await sheets()).length === sheetsBeforePeekTab + 1, `${loadsOf("peektab")} loads, ${(await sheets()).length - sheetsBeforePeekTab} sheets`);
+
+// ---------- 9. A pinned tab's link, Leave answered slowly ----------
+// A link to another site clicked in a pinned tab opens a Peek (Arc's rule), if the navigation comes within a second of
+// the click (tabViews.ts). The sheet comes in between; here it is answered after 1.5 s. localhost is another site than
+// 127.0.0.1 for Bow.
+const otherSiteUrl = `http://localhost:${server.address().port}/elsewhere?from=pinned`;
+await dispatch({ type: "openTab", typedText: `${origin}/editor?n=pinned` });
+await waitFor("the pinned editor", () => loadsOf("pinned") === 1);
+const pinnedTabId = await selectedTabId();
+await dispatch({ type: "pinTab", tabId: pinnedTabId });
+await waitFor("the tab pinned", async () => (await getState()).spaces.some((space) => space.pinnedIds.includes(pinnedTabId)));
+const sheetsBeforePinned = (await sheets()).length;
+await app.evaluate(() => {
+  globalThis.leaveDelayMs = 1500;
+});
+await typeInto("pinned");
+await runInPage("n=pinned", `document.getElementById("link").href = ${JSON.stringify(otherSiteUrl)}; document.getElementById("link").click()`);
+const peekAddress = () => requireMain("peek", (module) => (module.isPeekOpen() ? module.getPeekContents()?.getURL() : null) ?? null);
+const pinnedPeekOpened = await waitFor("the Peek on the link", async () => (await peekAddress()) === otherSiteUrl);
+await app.evaluate(() => {
+  globalThis.leaveDelayMs = 0;
+});
+check("a pinned tab's link asks, and a slow Leave still opens it in a Peek", pinnedPeekOpened && (await sheets()).length === sheetsBeforePinned + 1, `${await peekAddress()}, ${(await sheets()).length - sheetsBeforePinned} sheets`);
+check("the pinned tab keeps its page and its typing", (await hasPageAt("n=pinned")) && (await typedTextOf("pinned")) === TYPED_TEXT, JSON.stringify(await addressesOnServer()));
+await requireMain("peek", (module) => module.closePeek());
+await waitFor("the Peek to close", async () => !(await requireMain("peek", (module) => module.isPeekOpen() || module.isPeekClosing())));
+
+// ---------- 10. Quitting with a popup and a tab that both have unsaved changes ----------
+// Bow closes its tabs' pages without asking them, and lets the popup go without a sheet too: Electron runs its
+// beforeunload while closing its window, and a Stay there would leave Bow half quit. The stand-in would answer Stay.
 await openerPage.evaluate((url) => window.open(url, "sign-in", "width=500,height=400"), `${origin}/editor?n=popup`);
 await waitFor("the popup again", async () => (await popupWindowCount()) === 1);
 await typeInto("popup");
 await dispatch({ type: "openTab", typedText: `${origin}/editor?n=quit` });
 await waitFor("the last editor", () => loadsOf("quit") === 1);
 await typeInto("quit");
-const sheetsBeforeQuit = await app.evaluate(() => globalThis.leaveSheets.length);
+const sheetsBeforeQuit = (await sheets()).length;
+const popupBeforeUnloadsBeforeQuit = beforeUnloadCount("popup");
 await answerWith(STAY);
-await app.evaluate(({ app: electronApp }) => electronApp.quit());
-await waitFor("a sheet", async () => (await sheets()).length === sheetsBeforeQuit + 1);
-await pause(1500);
-// Electron closes the windows one by one and stops at the popup: the main window may already be closed by then (the
-// Dock icon or ⌘N opens it again). Recorded, not judged.
-const mainWindowsAfterStay = await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().filter((window) => window.webContents.getURL().endsWith("/renderer/index.html")).length);
-check("quitting with such a popup asks once; Stay keeps Bow running with the popup open", (await sheets()).length === sheetsBeforeQuit + 1 && (await popupWindowCount()) === 1, `${(await sheets()).length - sheetsBeforeQuit} sheets, ${mainWindowsAfterStay} main windows still open`);
-
-await answerWith(LEAVE);
 const quitOutcome = await Promise.race([app.close().then(() => "quit"), pause(15000).then(() => "still running after 15 s")]);
 if (quitOutcome !== "quit") app.process().kill("SIGKILL");
 await pause(500);
-const quitSheets = mainOutput.split("\n").filter((line) => line.startsWith("LEAVE-SHEET")).slice(sheetsBeforeQuit + 1);
-check("Leave: Bow quits", quitOutcome === "quit", quitOutcome);
-check("asking only for the popup, never for the tab", quitSheets.length === 1 && quitSheets[0].includes("Editor popup") && beforeUnloadCount("quit") === 0, `${quitSheets.join(" | ")}; ${beforeUnloadCount("quit")} beforeunload in the tab`);
+const quitSheets = mainOutput.split("\n").filter((line) => line.startsWith("LEAVE-SHEET")).slice(sheetsBeforeQuit);
+check("quitting with such a popup asks nothing and Bow quits", quitOutcome === "quit" && quitSheets.length === 0, `${quitOutcome}; ${quitSheets.join(" | ")}`);
+check("the popup's page was let go (its beforeunload ran), the tab's was never asked", beforeUnloadCount("popup") > popupBeforeUnloadsBeforeQuit && beforeUnloadCount("quit") === 0, `popup ${beforeUnloadCount("popup") - popupBeforeUnloadsBeforeQuit}, tab ${beforeUnloadCount("quit")}`);
 server.close();
 
 const errorLines = mainOutput.split("\n").filter((line) => line.startsWith("MAIN-ERROR") || /Uncaught|TypeError|Could not handle/i.test(line));
