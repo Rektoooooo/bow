@@ -549,9 +549,14 @@ Stock Electron answered a page's request for "com.widevine.alpha" with NotSuppor
 - [ ] Watch: in the memory branch's first full suite (2026-11-30) check-windows timed out relaunching Bow and
       check-live-folders lost its page ("Target page closed"); both passed alone and in the next two full runs, no
       crash reports. If either comes back, look at what the relaunch waits for
-- [ ] Later: a page with a beforeunload handler (unsaved edits) can't be reloaded or left: Electron cancels the unload
-      without asking when nobody handles will-prevent-unload, so ⌘R and the heavy page's Reload do nothing there
-      (a reviewer's reading, not tried yet). Chrome asks "Leave site?"
+- [x] A page with a beforeunload handler (unsaved edits) couldn't be reloaded or left: Electron cancelled the unload
+      without asking (tried 2026-11-30: ⌘R, the heavy page's Reload, ⌘L, links, Back, a Peek's ⌘R, a Little Window's
+      reload; a popup with typing could not be closed and kept ⌘Q from quitting). `beforeUnload.ts` asks Leave / Stay
+      on the page's window, like Chrome's "Leave site?" (check-before-unload)
+- [ ] Later, the owner's call: Bow closes a tab, Peek or Little Window and quits without running the page's
+      beforeunload (Chrome asks when a tab with unsaved changes closes), and a tab with unsaved changes can go to
+      sleep, which keeps a form's fields but not an editor's own state (Chrome's Memory Saver skips pages the user
+      typed in). Sleeping could try `close({ waitForBeforeUnload: true })` and stay awake when the page asks
 - [ ] Later: castLabs' redistribution terms for a public open-source browser (none found; EVS terms at signup)
 
 ## Review (2026-11-01, release 0.2.0)
