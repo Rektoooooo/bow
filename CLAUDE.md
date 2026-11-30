@@ -32,7 +32,8 @@ npm run e2e          # build + drive the real app: check-app, check-overlay, che
                      # check-windows (⌘N, a Space and selection per window, restart restores every window),
                      # check-privacy (the privacy report, HTTPS-only mode, forgetting a profile's site data on quit),
                      # check-tab-sleep (a page off screen sleeps, its renderer ends, it wakes scrolled where it was;
-                     # Sleep Tab, Keep Awake, Sleep Other Tabs, Task Manager),
+                     # Sleep Tab, Keep Awake, Sleep Other Tabs, Task Manager; the minute timer's measuring; the
+                     # reload offer for a heavy page that cannot sleep),
                      # check-backup (export, restore by replacing or adding, unsafe files refused),
                      # check-sync (two copies of Bow sync through one folder: join, both ways, stop),
                      # check-google-sign-in (Google's sign-in pages get Safari's user agent in headers, scripts and
@@ -120,7 +121,10 @@ Playwright's `dragAndDrop` and `click` on links that open a Peek hang in Electro
   `tabSleepController.measureAwakePages`; `tabSleep.ts` decides; pages in use never, Favorites only with "Keep
   Favorites awake", off by default since 2026-11-30) sleep:
   `sleepTabView()` keeps the back/forward list with Chromium's page state and closes the page; the next view for that
-  tab restores it (`navigationHistory.restore`). Saves are throttled (`STATE_SAVE_DELAY_MS`, flushed at `will-quit`)
+  tab restores it (`navigationHistory.restore`). The same measuring feeds each tab's tooltip ("Memory: 640 MB",
+  `RuntimeState.pageMemoryMegabytes`), and a page that cannot sleep (in use) and holds 2 GB or more gets the
+  sidebar's notice offering a reload once per heavy spell (`heavyPageNotice.ts`, `heavyPages.ts`); Bow never reloads
+  a page by itself. Bow's own helpers in pages keep nothing that grows (a busy chat-like page measured flat, 2026-11-30). Saves are throttled (`STATE_SAVE_DELAY_MS`, flushed at `will-quit`)
   and the state push to the sidebars is coalesced per event-loop turn (a sidebar command flushes it first).
 - **Floating UI** lives in one transparent overlay view (`overlay.ts` / `overlayController.ts`, pages in
   `src/overlay`): Command Bar, Library, site controls, Find, the Peek frame. Peek's page is its own view above it
