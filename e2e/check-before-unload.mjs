@@ -10,7 +10,8 @@
 // - a Peek that became a tab asks once, not twice;
 // - a link clicked in a pinned tab still opens a Peek when Leave is answered slowly (the sheet comes between the click
 //   and the navigation), and the pinned page keeps its typing;
-// - quitting with such a popup asks nothing either: Bow quits (a Stay would leave it half quit);
+// - quitting with such a popup asks nothing either: Bow quits (a Stay would leave it half quit); after a quit that
+//   another window cancelled, a tab with unsaved changes still asks;
 // - nothing of this made the main process log an error.
 // The sheet is replaced here by a stand-in that records where it was asked and answers as told (a real sheet waits
 // for a click). Pages come from a local server that counts their loads and the beforeunload events they report.
@@ -388,23 +389,39 @@ await requireMain("peek", (module) => module.closePeek());
 await waitFor("the Peek to close", async () => !(await requireMain("peek", (module) => module.isPeekOpen() || module.isPeekClosing())));
 
 // ---------- 10. Quitting with a popup and a tab that both have unsaved changes ----------
-// Bow closes its tabs' pages without asking them, and lets the popup go without a sheet too: Electron runs its
+// Bow closes its tabs' pages without asking them, and lets a popup's page go without a sheet too: Electron runs its
 // beforeunload while closing its window, and a Stay there would leave Bow half quit. The stand-in would answer Stay.
+// First a quit that another window cancels: a popup opened by the popup (Bow does not watch those) refuses to close
+// without a word. Its window goes anyway once its opener has closed, but the quit stopped: Bow runs on with no window,
+// still marked as quitting (mainWindows.ts). A tab with unsaved changes must still not lose them without asking then.
 await openerPage.evaluate((url) => window.open(url, "sign-in", "width=500,height=400"), `${origin}/editor?n=popup`);
 await waitFor("the popup again", async () => (await popupWindowCount()) === 1);
-await typeInto("popup");
+const popupPage = await typeInto("popup");
+await popupPage.evaluate((url) => window.open(url, "nested", "width=400,height=300"), `${origin}/editor?n=nested`);
+await waitFor("the popup's own popup", () => hasPageAt("n=nested"));
+await typeInto("nested");
 await dispatch({ type: "openTab", typedText: `${origin}/editor?n=quit` });
 await waitFor("the last editor", () => loadsOf("quit") === 1);
 await typeInto("quit");
-const sheetsBeforeQuit = (await sheets()).length;
 const popupBeforeUnloadsBeforeQuit = beforeUnloadCount("popup");
 await answerWith(STAY);
+await app.evaluate(({ app: electronApp }) => electronApp.quit());
+await pause(2500);
+const isQuitCancelled = await app.evaluate(() => true).catch(() => false);
+await app.evaluate(({ webContents }) => webContents.getAllWebContents().find((contents) => contents.getURL().includes("n=quit"))?.reload());
+await pause(1500);
+check("after a quit another window cancelled, a tab with unsaved changes still does not go without asking", isQuitCancelled && loadsOf("quit") === 1, `still running ${isQuitCancelled}, ${loadsOf("quit")} loads`);
+
+// Then the real quit, once the popup's own popup is gone (destroy() closes it without asking its page).
+await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().find((window) => window.webContents.getURL().includes("n=nested"))?.destroy());
+const sheetsBeforeQuit = (await sheets()).length;
+const tabBeforeUnloadsBeforeQuit = beforeUnloadCount("quit");
 const quitOutcome = await Promise.race([app.close().then(() => "quit"), pause(15000).then(() => "still running after 15 s")]);
 if (quitOutcome !== "quit") app.process().kill("SIGKILL");
 await pause(500);
 const quitSheets = mainOutput.split("\n").filter((line) => line.startsWith("LEAVE-SHEET")).slice(sheetsBeforeQuit);
-check("quitting with such a popup asks nothing and Bow quits", quitOutcome === "quit" && quitSheets.length === 0, `${quitOutcome}; ${quitSheets.join(" | ")}`);
-check("the popup's page was let go (its beforeunload ran), the tab's was never asked", beforeUnloadCount("popup") > popupBeforeUnloadsBeforeQuit && beforeUnloadCount("quit") === 0, `popup ${beforeUnloadCount("popup") - popupBeforeUnloadsBeforeQuit}, tab ${beforeUnloadCount("quit")}`);
+check("quitting with a popup that has unsaved changes asks nothing and Bow quits", quitOutcome === "quit" && quitSheets.length === 0, `${quitOutcome}; ${quitSheets.join(" | ")}`);
+check("the popup's page was let go (its beforeunload ran), the tab's was never asked", beforeUnloadCount("popup") > popupBeforeUnloadsBeforeQuit && beforeUnloadCount("quit") === tabBeforeUnloadsBeforeQuit, `popup ${beforeUnloadCount("popup") - popupBeforeUnloadsBeforeQuit}, tab ${beforeUnloadCount("quit") - tabBeforeUnloadsBeforeQuit}`);
 server.close();
 
 const errorLines = mainOutput.split("\n").filter((line) => line.startsWith("MAIN-ERROR") || /Uncaught|TypeError|Could not handle/i.test(line));

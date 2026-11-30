@@ -554,7 +554,8 @@ Stock Electron answered a page's request for "com.widevine.alpha" with NotSuppor
       reload; a popup with typing could not be closed and kept ⌘Q from quitting). `beforeUnload.ts` asks Leave / Stay
       on the page's window, like Chrome's "Leave site?"; quitting lets a popup go without asking, like the tabs
       (check-before-unload)
-- [ ] Later: popups opened by a popup are not watched (windowOpenRule.ts): theirs still block silently
+- [ ] Later: popups opened by a popup are not watched (windowOpenRule.ts): one with unsaved changes still fails to close
+      silently, and it stops ⌘Q halfway (Bow runs on with no window, still marked as quitting, mainWindows.ts)
 - [ ] Later, the owner's call: Bow closes a tab, Peek or Little Window and quits without running the page's
       beforeunload (Chrome asks when a tab with unsaved changes closes), and a tab with unsaved changes can go to
       sleep, which keeps a form's fields but not an editor's own state (Chrome's Memory Saver skips pages the user

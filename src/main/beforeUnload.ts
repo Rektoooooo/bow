@@ -16,16 +16,17 @@
  *   Quitting closes a popup's window, which does run its `beforeunload`; that page is let go without a sheet too, like
  *   the tabs. A Stay there would cancel the quit halfway: windows already closed, and Bow still marked as quitting
  *   (mainWindows.ts), so a page closing itself would no longer close its tab and the next quit would skip forgetting a
- *   profile's site data.
+ *   profile's site data. Only a popup's page: a window Bow does not watch (a popup's own popup) can still stop a quit,
+ *   Bow stays marked as quitting after that, and a tab must not lose its changes without a word then (tried).
  *
  * Data source:
  *   The `will-prevent-unload` event of tab pages (tabViews.ts), the Peek's page (peek.ts), Little Window pages
  *   (littleWindow.ts) and the popups they open (windowOpenRule.ts).
  *
  * Data flow:
- *   the page's beforeunload asks to stay → Chromium → `will-prevent-unload` → askToLeave() → while quitting: let go;
- *   otherwise findWindowHolding() → dialog.showMessageBoxSync(window, …) → Leave: event.preventDefault(), the unload
- *   goes on; Stay: nothing, Electron cancels the unload
+ *   the page's beforeunload asks to stay → Chromium → `will-prevent-unload` → askToLeave() → a popup while quitting:
+ *   let go; otherwise findWindowHolding() → dialog.showMessageBoxSync(window, …) → Leave: event.preventDefault(), the
+ *   unload goes on; Stay: nothing, Electron cancels the unload
  *   (tabViews.ts counts a Leave as the user's input, for the pinned tab's rule that a clicked link opens a Peek)
  */
 import { BrowserWindow, dialog } from "electron";
@@ -78,11 +79,19 @@ function findWindowHolding(contents: WebContents): BrowserWindow | null {
 }
 
 /**
- * Asks whether to leave a page that wants to stay. While quitting the page goes without asking (see the header).
- * Without a window to ask on, or while another sheet is open, the page stays: nothing is lost that way.
+ * True for a popup: it is its window's own page. Tabs, the Peek and Little Window pages are views inside a window.
+ */
+function isPopupPage(contents: WebContents): boolean {
+  const window = BrowserWindow.fromWebContents(contents);
+  return window !== null && window.webContents === contents;
+}
+
+/**
+ * Asks whether to leave a page that wants to stay. While quitting a popup's page goes without asking (see the
+ * header). Without a window to ask on, or while another sheet is open, the page stays: nothing is lost that way.
  */
 function askToLeave(contents: WebContents, event: Event): void {
-  if (isAppQuitting()) {
+  if (isAppQuitting() && isPopupPage(contents)) {
     event.preventDefault();
     return;
   }
