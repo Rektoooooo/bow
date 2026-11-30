@@ -11,11 +11,13 @@
  * Data flow:
  *   page calls window.open → the place's setWindowOpenHandler → chooseSizedPopup() → "allow" with the page's session
  *   → Electron makes the window and tells the opener (did-create-window) → watchPopups() tags it, lists it and
- *   registers it with Bow Passwords (pageHosts.ts) so its sign-in form gets the saved logins
+ *   registers it with Bow Passwords (pageHosts.ts) so its sign-in form gets the saved logins, and asks before it closes
+ *   with unsaved changes (beforeUnload.ts)
  */
 import type { BrowserWindow, HandlerDetails, WebContents, WindowOpenHandlerResponse } from "electron";
 import { markLinkView } from "./linkDownloads";
 import { findPageHost, registerPageHost } from "./pageHosts";
+import { askBeforeLeaving } from "./beforeUnload";
 import type { PlacementBox } from "./autofillPlacement";
 import { getPageBackgroundColor } from "./pageColor";
 
@@ -99,6 +101,9 @@ export function watchPopups(openerContents: WebContents): void {
     openPopups.push(popup);
     markLinkView(popupWindow.webContents, () => popupWindow.close());
     registerPopupForPasswords(popupWindow, openerContents);
+    // Closing a popup runs its page's beforeunload: with unsaved changes it asks instead of silently staying open (and
+    // keeping ⌘Q from quitting).
+    askBeforeLeaving(popupWindow.webContents);
     popupWindow.once("closed", () => {
       const index = openPopups.indexOf(popup);
       if (index >= 0) {

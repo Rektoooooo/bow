@@ -28,6 +28,7 @@ import type { LinkSourceApp } from "../shared/routingRules";
 import { switchSpace } from "./spaces";
 import { addPageToArchive, getSelectedTabId, openTab } from "./state";
 import { registerPageHost } from "./pageHosts";
+import { askBeforeLeaving } from "./beforeUnload";
 import { markLinkView } from "./linkDownloads";
 import { getPageBackgroundColor } from "./pageColor";
 import { openLinkInNewTab, openOrSwitchToTab } from "./tabActions";
@@ -124,10 +125,11 @@ function archiveLittleWindow(little: LittleWindow, reason: ArchiveReason): void 
 
 /**
  * Listens to the page: address and title go to the bar, new windows open as tabs in the main window, right-click
- * shows the page menu.
+ * shows the page menu, unsaved changes ask before the page is left (beforeUnload.ts).
  */
 function watchPage(little: LittleWindow): void {
   const contents = little.pageView.webContents;
+  askBeforeLeaving(contents);
   contents.on("did-navigate", () => sendInfo(little));
   contents.on("did-navigate-in-page", () => sendInfo(little));
   contents.on("page-title-updated", () => sendInfo(little));

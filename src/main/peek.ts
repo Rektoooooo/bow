@@ -46,6 +46,7 @@ import { getSelectedTabId, openTab, updateTabPage } from "./state";
 import { chooseSizedPopup, watchPopups } from "./windowOpenRule";
 import { isAutofillPopupShownFor, raiseAutofillPopupIfShown } from "./autofillPopup";
 import { registerPageHost, unregisterPageHost } from "./pageHosts";
+import { askBeforeLeaving } from "./beforeUnload";
 import { adoptTabView, getFocusedContents, getTabViews } from "./tabViews";
 import type { TabViewEvents } from "./tabViews";
 import { createId, findProfileIdOfItem, getActiveSpace } from "./tree";
@@ -415,6 +416,8 @@ export function openPeek(url: string, sourceTabId: ItemId | null): void {
     window: window,
     getArea: () => (peekView === view && isPeekPageShown && !window.isDestroyed() ? view.getBounds() : null),
   });
+  // A page with unsaved changes asks before ⌘R or a link takes it elsewhere (beforeUnload.ts).
+  askBeforeLeaving(contents);
   // A Peek is always opened for a link; when the link is a file there is no page to show, so the Peek closes.
   markLinkView(contents, () => {
     if (peekView === view) {

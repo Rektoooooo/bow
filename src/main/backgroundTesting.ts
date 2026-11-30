@@ -144,6 +144,12 @@ export function keepTestRunInBackground(): void {
     const options = parts.at(-1) as Electron.MessageBoxOptions;
     return { response: options.cancelId ?? 0, checkboxChecked: false };
   }) as typeof dialog.showMessageBox;
+  // The waiting kind too (a page's "Leave?" sheet, beforeUnload.ts): on an invisible window nobody could answer it, and
+  // the main process would wait for good.
+  dialog.showMessageBoxSync = ((...parts: unknown[]) => {
+    const options = parts.at(-1) as Electron.MessageBoxSyncOptions;
+    return options.cancelId ?? 0;
+  }) as typeof dialog.showMessageBoxSync;
   dialog.showOpenDialog = (async () => ({ canceled: true, filePaths: [] })) as typeof dialog.showOpenDialog;
   dialog.showSaveDialog = (async () => ({ canceled: true, filePath: "" })) as typeof dialog.showSaveDialog;
   // macOS's screen-sharing picker is a window of its own that takes the keyboard: a stand-in waits the way it does
