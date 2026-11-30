@@ -14,6 +14,7 @@
  */
 import type { ExtensionLine, HistoryLine, LibraryBoost, LibraryData, LibrarySection, LibrarySpace, LibrarySpaceItem, MediaCommand, MediaLine, SyncStatusData, TaskLine } from "../shared/overlay";
 import { computeFramePalette } from "../shared/themePalette.js";
+import { formatMemory } from "../shared/memoryText.js";
 import { ARCHIVE_THRESHOLD_OPTIONS, DAY_MS, GLOBAL_SHORTCUT_CHOICES, HOUR_MS, MINUTE_MS, TAB_SLEEP_OPTIONS } from "../shared/settings.js";
 import { APP_ICON_VARIANTS, buildAppIconSvg } from "../shared/appIconDrawing.js";
 import { isSearchEngineId, SEARCH_ENGINE_IDS, SEARCH_ENGINES } from "../shared/searchEngines.js";
@@ -63,8 +64,6 @@ const SECTIONS: { id: LibrarySection; label: string; icon: IconName }[] = [
   { id: "shortcuts", label: "Shortcuts", icon: "keyboard" },
   { id: "settings", label: "Settings", icon: "gear" },
 ];
-
-const MEGABYTES_PER_GIGABYTE = 1024;
 
 /**
  * What an empty section shows: its own icon from the rail, a short title and one sentence on how things get there,
@@ -653,16 +652,6 @@ function renderExtensionsSection(body: HTMLElement, data: LibraryData): void {
     section.append(list);
   }
   body.replaceChildren(section);
-}
-
-/**
- * Memory for people: "640 MB", "1.4 GB".
- */
-function formatMemory(megabytes: number): string {
-  if (megabytes < MEGABYTES_PER_GIGABYTE) {
-    return `${megabytes} MB`;
-  }
-  return `${(megabytes / MEGABYTES_PER_GIGABYTE).toFixed(1)} GB`;
 }
 
 /**

@@ -675,12 +675,12 @@ export function openSpaceIconPicker(spaceId: string, anchor: OverlayRect): void 
  * toolbar row and buttons are drawn in the overlay too, without a panel of ours: a tooltip would take their place,
  * found 2026-10-28). It does not take the keyboard.
  */
-export function showTabTooltip(title: string, showsRenameHint: boolean, frame: OverlayRect): void {
+export function showTabTooltip(title: string, showsRenameHint: boolean, memoryText: string, frame: OverlayRect): void {
   const isOtherPanelOpen = shownPanel !== null && shownPanel.kind !== "tabTooltip";
   if (isOtherPanelOpen || isPeekOpen() || isPeekClosing()) {
     return;
   }
-  openPanel({ kind: "tabTooltip", frame: frame, title: title, showsRenameHint: showsRenameHint });
+  openPanel({ kind: "tabTooltip", frame: frame, title: title, showsRenameHint: showsRenameHint, memoryText: memoryText });
 }
 
 /** Vertical padding inside the folder list, around its rows (overlay.css .folder-list-rows). */

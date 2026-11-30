@@ -5,7 +5,8 @@
 // position with page one still behind Back. Also checks that a page on screen refuses to sleep, and that a page in a
 // call (allowed the camera or microphone, or sharing the screen) stays awake until it loads another page.
 // Then what you can ask for: Sleep Tab (its row fades until it wakes), Keep Awake for a site (Sleep Other Tabs leaves
-// it alone) and Library › Task Manager (each awake page with its memory; its Sleep button works).
+// it alone) and Library › Task Manager (each awake page with its memory; its Sleep button works). The minute timer's
+// measuring, and the notice that offers to reload a heavy page that cannot sleep.
 // The app's own functions are reached with process.mainModule.require (the module instance the app uses, cached by
 // path): deprecated in Node, so if this check breaks with "mainModule", that is why.
 // usage: npm run build && node e2e/check-tab-sleep.mjs      (uses a throwaway --user-data-dir and a local web server)
@@ -188,6 +189,27 @@ await overlay.click(".task-line[data-tab-id='tab-reader'] .task-sleep");
 await sidebar.waitForTimeout(1500);
 check("its Sleep button puts the page to sleep", (await inPage("/three", "location.href")) === null);
 await overlay.press("body", "Escape");
+
+// A heavy page that cannot sleep (here: on screen) gets the sidebar's notice offering a reload, once per heavy spell
+// (heavyPageNotice.ts). The minute timer measures; here the measurement is handed over, as 3 GB.
+await dispatch({ type: "selectTab", tabId: "tab-local" });
+await sidebar.waitForTimeout(1500);
+const loadedAt = await inPage("/local", "performance.timeOrigin");
+const offerHeavyNotice = () =>
+  app.evaluate((_electron, modulePath) => process.mainModule.require(modulePath).offerHeavyPageNotice(new Map([["tab-local", 3 * 1024 * 1024]]), ["tab-local"]), path.join(appDir, "dist", "node", "main", "heavyPageNotice.js"));
+await offerHeavyNotice();
+await sidebar.waitForSelector("#sidebar-notice:not([hidden])", { timeout: 3000 }).catch(() => undefined);
+const noticeText = await sidebar.textContent("#sidebar-notice .sidebar-notice-text").catch(() => null);
+const noticeButton = await sidebar.textContent("#sidebar-notice .sidebar-notice-button").catch(() => null);
+const localTitle = (await sidebar.evaluate(() => window.browserApi.getState())).items["tab-local"].title;
+check("a heavy page on screen gets a notice offering to reload it", noticeText === `${localTitle} uses 3.0 GB of memory` && noticeButton === "Reload", `${noticeText} / ${noticeButton}`);
+await sidebar.click("#sidebar-notice .sidebar-notice-button");
+await sidebar.waitForTimeout(1500);
+const reloadedAt = await inPage("/local", "performance.timeOrigin");
+check("its Reload loads the page again", loadedAt !== null && reloadedAt !== null && reloadedAt > loadedAt, `${loadedAt} → ${reloadedAt}`);
+await offerHeavyNotice();
+await sidebar.waitForTimeout(400);
+check("and a page that is still heavy is not offered twice", await sidebar.evaluate(() => document.getElementById("sidebar-notice").hidden));
 
 // A crash: the app is killed (no quit, nothing saved on the way out). Started again, a page comes back scrolled where
 // it was, from the back/forward lists Bow saves every few seconds (tabHistoryStore.ts).

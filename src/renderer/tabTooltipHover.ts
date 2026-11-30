@@ -25,6 +25,7 @@ import {
   TAB_TOOLTIP_TITLE_FONT,
   TAB_TOOLTIP_TWO_LINE_HEIGHT_PX,
 } from "../shared/settings.js";
+import { formatMemory } from "../shared/memoryText.js";
 import { dispatch } from "./dom.js";
 
 /** How far the pointer may drift while a tooltip shows before it hides. Our choice: a hand never rests perfectly. */
@@ -32,6 +33,9 @@ const MOVE_TOLERANCE_PX = 3;
 
 /** Distance kept from the window's edges when the box would not fit beside the pointer. Our choice. */
 const WINDOW_MARGIN_PX = 4;
+
+/** What an awake tab's page uses, in megabytes, from the latest runtime state (undefined for a tab without a page). */
+let readPageMemory: (tabId: string) => number | undefined = () => undefined;
 
 let restTimer: number | null = null;
 /** Where the pointer was when the shown tooltip appeared (null: none shows). */
@@ -89,11 +93,18 @@ function showTooltip(row: HTMLElement, pointerX: number, pointerY: number): void
     return;
   }
   const showsRenameHint = row.classList.contains("is-selected");
+  // An awake page's memory, as the Task Manager shows it: a page that holds a lot is easy to spot (the user, 2026-11-30).
+  const megabytes = readPageMemory(row.dataset.itemId ?? "");
+  const memoryText = megabytes === undefined ? "" : `Memory: ${formatMemory(megabytes)}`;
   const titleWidth = measureText(title, TAB_TOOLTIP_TITLE_FONT);
   const hintWidth = showsRenameHint ? measureText(TAB_TOOLTIP_RENAME_HINT, TAB_TOOLTIP_HINT_FONT) : 0;
-  const textWidth = Math.ceil(Math.max(titleWidth, hintWidth));
+  const memoryWidth = memoryText === "" ? 0 : measureText(memoryText, TAB_TOOLTIP_HINT_FONT);
+  const textWidth = Math.ceil(Math.max(titleWidth, hintWidth, memoryWidth));
   const width = Math.min(textWidth + 2 * TAB_TOOLTIP_SIDE_PX, TAB_TOOLTIP_MAX_WIDTH_PX);
-  const height = showsRenameHint ? TAB_TOOLTIP_TWO_LINE_HEIGHT_PX : TAB_TOOLTIP_ONE_LINE_HEIGHT_PX;
+  // Each line under the title adds what the rename hint's line adds.
+  const extraLineCount = (showsRenameHint ? 1 : 0) + (memoryText === "" ? 0 : 1);
+  const lineHeight = TAB_TOOLTIP_TWO_LINE_HEIGHT_PX - TAB_TOOLTIP_ONE_LINE_HEIGHT_PX;
+  const height = TAB_TOOLTIP_ONE_LINE_HEIGHT_PX + extraLineCount * lineHeight;
 
   let x = pointerX + TAB_TOOLTIP_OFFSET_X_PX;
   let y = pointerY + TAB_TOOLTIP_OFFSET_Y_PX;
@@ -105,7 +116,7 @@ function showTooltip(row: HTMLElement, pointerX: number, pointerY: number): void
   }
   shownAt = { x: pointerX, y: pointerY };
   const frame = { x: Math.round(x), y: Math.round(y), width: width, height: height };
-  dispatch({ type: "showTabTooltip", title: title, showsRenameHint: showsRenameHint, frame: frame });
+  dispatch({ type: "showTabTooltip", title: title, showsRenameHint: showsRenameHint, memoryText: memoryText, frame: frame });
 }
 
 /**
@@ -154,7 +165,8 @@ function fadeTooltip(): void {
 /**
  * Watches the pointer over the sidebar's tab rows.
  */
-export function installTabTooltipHover(root: HTMLElement): void {
+export function installTabTooltipHover(root: HTMLElement, pageMemoryOf: (tabId: string) => number | undefined): void {
+  readPageMemory = pageMemoryOf;
   root.addEventListener("pointermove", handlePointerMove);
   root.addEventListener("pointerleave", hideTooltip);
   root.addEventListener("pointerdown", fadeTooltip);

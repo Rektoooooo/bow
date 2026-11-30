@@ -30,6 +30,13 @@ export function offerSidebarNotice(message: string, buttonLabel: string, run: ()
 }
 
 /**
+ * Whether a notice is on screen now (an offer that is not urgent waits for it to go).
+ */
+export function isSidebarNoticeShown(): boolean {
+  return noticeAction !== null;
+}
+
+/**
  * The notice's button: runs what it offered (once) and takes the notice away.
  */
 export function runSidebarNoticeAction(): void {

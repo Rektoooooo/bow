@@ -159,6 +159,15 @@ export const HEAVY_TAB_MEMORY_KILOBYTES = 1024 * 1024;
 /** How long a heavy page may go unused before it sleeps, unless "Sleep unused tabs after" is shorter. Our choice. */
 export const HEAVY_TAB_SLEEP_AFTER_MS = 5 * MINUTE_MS;
 
+/**
+ * A page that cannot sleep (on screen, playing, in a call) and holds this much gets a notice offering to reload it
+ * (heavyPageNotice.ts). Our choice: twice the heavy mark; the user's Twitch page reached 4.3 GB in a day (2026-11-30).
+ */
+export const HEAVY_PAGE_NOTICE_KILOBYTES = 2 * 1024 * 1024;
+
+/** How long that notice stays. Our choice: long enough to read it while a stream plays. */
+export const HEAVY_PAGE_NOTICE_SHOWN_MS = 30 * 1000;
+
 /** How often visible, audible and picture-in-picture tabs get their last-active time refreshed. Arc refreshes the visible tab every 60 s (measured). */
 export const IN_USE_REFRESH_INTERVAL_MS = 1 * MINUTE_MS;
 

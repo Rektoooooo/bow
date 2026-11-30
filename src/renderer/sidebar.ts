@@ -75,6 +75,7 @@ let currentRuntime: RuntimeState = {
   faviconAccents: {},
   sleepingTabIds: [],
   archivingSoon: {},
+  pageMemoryMegabytes: {},
   notice: null,
 };
 
@@ -1009,7 +1010,7 @@ async function startSidebar(): Promise<void> {
   const toolbar = document.getElementById("toolbar");
   if (sidebar !== null) {
     installSidebarEvents(sidebar, callbacks);
-    installTabTooltipHover(sidebar);
+    installTabTooltipHover(sidebar, (tabId) => currentRuntime.pageMemoryMegabytes[tabId]);
     installFolderListHover(sidebar);
     installDragAndDrop(sidebar);
     sidebar.addEventListener("wheel", handleSidebarWheel, { passive: true });

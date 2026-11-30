@@ -584,6 +584,11 @@ export interface RuntimeState {
   /** Today tabs that archive soon, with the minutes left (autoArchive.ts findTabsArchivingSoon): their rows say so. */
   archivingSoon: Record<ItemId, number>;
   /**
+   * Each awake page's memory in megabytes, measured every minute (main.ts, tabSleepController.measureAwakePages): a
+   * tab's tooltip shows it.
+   */
+  pageMemoryMegabytes: Record<ItemId, number>;
+  /**
    * A short offer at the bottom of the sidebar with one button ("Cleared 4 tabs · Undo"; main/sidebarNotice.ts), or
    * null.
    */

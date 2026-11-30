@@ -45,6 +45,7 @@ import {
   saveStateNow,
   scheduleRuntimePush,
   setArchivingSoon,
+  setPageMemory,
   setTabViewEvents,
   syncViews,
 } from "./browserCore";
@@ -103,6 +104,8 @@ import { closeTabByUser, openLinkInNewTab } from "./tabActions";
 import { getShownTabIds, getTabViews, refreshShownSnapshots, sleepTabView } from "./tabViews";
 import { findTabsToSleep } from "./tabSleep";
 import { findHeavyTabIds, measureAwakePages } from "./tabSleepController";
+import { offerHeavyPageNotice } from "./heavyPageNotice";
+import { KILOBYTES_PER_MEGABYTE } from "../shared/memoryText";
 import { SNAPSHOT_REFRESH_MS } from "./tabSnapshots";
 import { listCaptures, loadCaptures, readCaptureAsDataUrl } from "./captures";
 import { initializeEaselsStore, readEasel, writeEasel } from "./easelsStore";
@@ -272,6 +275,17 @@ function sleepIdleTabs(inUseTabIds: ItemId[], pageKilobytes: Map<ItemId, number>
 }
 
 /**
+ * Hands each awake page's memory to the sidebar, in whole megabytes, for the tabs' tooltips.
+ */
+function showPageMemory(pageKilobytes: Map<ItemId, number>): void {
+  const megabytesByTab: Record<ItemId, number> = {};
+  for (const [tabId, kilobytes] of pageKilobytes) {
+    megabytesByTab[tabId] = Math.round(kilobytes / KILOBYTES_PER_MEGABYTE);
+  }
+  setPageMemory(megabytesByTab);
+}
+
+/**
  * Trims the archive to the newest ARCHIVE_LIMIT entries.
  */
 function pruneOldArchiveEntries(): void {
@@ -296,6 +310,8 @@ function startAutoArchiveTimers(): void {
         const now = Date.now();
         const pageKilobytes = measureAwakePages();
         sleepIdleTabs(inUseTabIds, pageKilobytes, now);
+        showPageMemory(pageKilobytes);
+        offerHeavyPageNotice(pageKilobytes, inUseTabIds);
         updateArchivingSoon(inUseTabIds, now);
       })
       .catch(logTimerError);
