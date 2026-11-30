@@ -5,7 +5,8 @@
 // position with page one still behind Back. Also checks that a page on screen refuses to sleep, and that a page in a
 // call (allowed the camera or microphone, or sharing the screen) stays awake until it loads another page.
 // Then what you can ask for: Sleep Tab (its row fades until it wakes), Keep Awake for a site (Sleep Other Tabs leaves
-// it alone) and Library › Task Manager (each awake page with its memory; its Sleep button works).
+// it alone) and Library › Task Manager (each awake page with its memory; its Sleep button works). The minute timer's
+// measuring, and the notice that offers to reload a heavy page that cannot sleep.
 // The app's own functions are reached with process.mainModule.require (the module instance the app uses, cached by
 // path): deprecated in Node, so if this check breaks with "mainModule", that is why.
 // usage: npm run build && node e2e/check-tab-sleep.mjs      (uses a throwaway --user-data-dir and a local web server)
@@ -174,10 +175,54 @@ fs.writeFileSync(path.join(outDir, "tab-sleep-task-manager.png"), await captureW
 check("Task Manager lists each awake page with its memory", readerLine !== undefined && /\d+ (MB|GB)/.test(readerLine.numbers), JSON.stringify(taskLines));
 check("and only awake pages", taskLines.every((line) => line.tabId !== "tab-local"));
 check("and Bow's own use", /Bow itself .* uses \d+/.test((await overlay.textContent(".task-summary")) ?? ""), await overlay.textContent(".task-summary"));
+// The minute timer measures every awake page the same way, and a page holding 1 GB or more sleeps after 5 minutes
+// unused (tabSleep.ts has the rule's tests). None of these small pages is heavy.
+const measured = await app.evaluate((_electron, modulePath) => {
+  const controller = process.mainModule.require(modulePath);
+  const pageKilobytes = controller.measureAwakePages();
+  return { pages: Object.fromEntries(pageKilobytes), heavy: controller.findHeavyTabIds(pageKilobytes) };
+}, path.join(appDir, "dist", "node", "main", "tabSleepController.js"));
+const measuredMegabytes = Object.values(measured.pages).map((kilobytes) => Math.round(kilobytes / 1024));
+check("the minute timer measures each awake page's memory", taskLines.every((line) => measured.pages[line.tabId] !== undefined) && measuredMegabytes.every((megabytes) => megabytes > 10), `${JSON.stringify(measured.pages)}`);
+check("and finds no heavy page among small ones", measured.heavy.length === 0, JSON.stringify(measured.heavy));
+// A tooltip's figure belongs to an awake page: a page put to sleep loses it at once, not at the next measuring.
+const browserCorePath = path.join(appDir, "dist", "node", "main", "browserCore.js");
+const readerMemory = () => app.evaluate((_electron, modulePath) => process.mainModule.require(modulePath).collectRuntimeState().pageMemoryMegabytes["tab-reader"] ?? null, browserCorePath);
+await app.evaluate((_electron, modulePath) => process.mainModule.require(modulePath).setPageMemory({ "tab-reader": 300 }), browserCorePath);
+const memoryWhileAwake = await readerMemory();
 await overlay.click(".task-line[data-tab-id='tab-reader'] .task-sleep");
 await sidebar.waitForTimeout(1500);
 check("its Sleep button puts the page to sleep", (await inPage("/three", "location.href")) === null);
+const memoryAsleep = await readerMemory();
+check("and its tooltip's memory figure goes with it", memoryWhileAwake === 300 && memoryAsleep === null, `${memoryWhileAwake} → ${memoryAsleep}`);
 await overlay.press("body", "Escape");
+
+// A heavy page that cannot sleep (here: on screen) gets the sidebar's notice offering a reload, once per heavy spell
+// (heavyPageNotice.ts). The minute timer measures; here the measurement is handed over, as 3 GB.
+await dispatch({ type: "selectTab", tabId: "tab-local" });
+await sidebar.waitForTimeout(1500);
+const loadedAt = await inPage("/local", "performance.timeOrigin");
+const offerHeavyNotice = (kilobytes = 3 * 1024 * 1024) =>
+  app.evaluate((_electron, { modulePath, size }) => process.mainModule.require(modulePath).offerHeavyPageNotice(new Map([["tab-local", size]]), ["tab-local"]), { modulePath: path.join(appDir, "dist", "node", "main", "heavyPageNotice.js"), size: kilobytes });
+await offerHeavyNotice();
+await sidebar.waitForSelector("#sidebar-notice:not([hidden])", { timeout: 3000 }).catch(() => undefined);
+const noticeText = await sidebar.textContent("#sidebar-notice .sidebar-notice-text").catch(() => null);
+const noticeButton = await sidebar.textContent("#sidebar-notice .sidebar-notice-button").catch(() => null);
+const localTitle = (await sidebar.evaluate(() => window.browserApi.getState())).items["tab-local"].title;
+check("a heavy page on screen gets a notice offering to reload it", noticeText === `3.0 GB of memory used by ${localTitle}` && noticeButton === "Reload", `${noticeText} / ${noticeButton}`);
+await sidebar.click("#sidebar-notice .sidebar-notice-button");
+await sidebar.waitForTimeout(1500);
+const reloadedAt = await inPage("/local", "performance.timeOrigin");
+check("its Reload loads the page again", loadedAt !== null && reloadedAt !== null && reloadedAt > loadedAt, `${loadedAt} → ${reloadedAt}`);
+await offerHeavyNotice();
+await sidebar.waitForTimeout(400);
+check("and a page that is still heavy is not offered twice", await sidebar.evaluate(() => document.getElementById("sidebar-notice").hidden));
+// After its Reload the page starts over: once measured under the offer's 2 GB (here 1.5 GB, still over the 1 GB that
+// holds back a page that was only offered), it may be offered again when it grows back.
+await offerHeavyNotice(1.5 * 1024 * 1024);
+await offerHeavyNotice();
+await sidebar.waitForSelector("#sidebar-notice:not([hidden])", { timeout: 3000 }).catch(() => undefined);
+check("a reloaded page that grows back after shrinking is offered again", !(await sidebar.evaluate(() => document.getElementById("sidebar-notice").hidden)));
 
 // A crash: the app is killed (no quit, nothing saved on the way out). Started again, a page comes back scrolled where
 // it was, from the back/forward lists Bow saves every few seconds (tabHistoryStore.ts).

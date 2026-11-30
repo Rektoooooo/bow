@@ -1256,13 +1256,16 @@ await sidebar.mouse.move(otherRowBox.x + 42, otherRowBox.y + otherRowBox.height 
 await overlay.waitForSelector(".tab-tooltip", { timeout: 4000 }).catch(() => undefined);
 const tooltipTitle = await overlay.$eval(".tab-tooltip-title", (title) => title.textContent).catch(() => null);
 const tooltipHasHint = (await overlay.$(".tab-tooltip-hint")) !== null;
+// The minute timer may have measured the page by now: its memory line then makes the tooltip one line taller.
+const tooltipHasMemory = (await overlay.$(".tab-tooltip-memory")) !== null;
 const tooltipBounds = await app.evaluate(({ BrowserWindow }) => {
   const window = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().endsWith("/renderer/index.html"));
   const overlayView = window?.contentView.children.find((child) => child.webContents?.getURL().endsWith("/overlay/overlay.html"));
   return overlayView === undefined ? null : overlayView.getBounds();
 });
 const keyboardOwner = await app.evaluate(({ webContents }) => webContents.getFocusedWebContents()?.getURL() ?? "");
-const besidePointer = tooltipBounds !== null && tooltipBounds.x > otherRowBox.x + 42 && tooltipBounds.y > otherRowBox.y + otherRowBox.height / 2 && tooltipBounds.height === 29;
+const expectedTooltipHeight = tooltipHasMemory ? 44 : 29;
+const besidePointer = tooltipBounds !== null && tooltipBounds.x > otherRowBox.x + 42 && tooltipBounds.y > otherRowBox.y + otherRowBox.height / 2 && tooltipBounds.height === expectedTooltipHeight;
 check("resting on a tab shows its title beside the pointer (no rename hint off the selected tab), without taking the keyboard", tooltipTitle === otherTitle && !tooltipHasHint && besidePointer && !keyboardOwner.endsWith("/overlay/overlay.html"), `${tooltipTitle} / ${otherTitle} hint=${tooltipHasHint} ${JSON.stringify(tooltipBounds)}`);
 await sidebar.mouse.move(otherRowBox.x + 90, otherRowBox.y + otherRowBox.height / 2);
 await sidebar.waitForTimeout(200);
@@ -1277,6 +1280,34 @@ check("the selected tab's tooltip adds \"Double-click to rename\"", hintText ===
 await sidebar.mouse.move(60, 20);
 await sidebar.waitForTimeout(300);
 check("moving away hides it", !(await overlayIsShown()));
+
+// An awake page's memory, measured every minute (main.ts): its tab's tooltip says it under the title, and the box grows
+// by a line. Set here instead of waiting for the timer. The timer may replace the figure with a real one in between;
+// it runs once a minute, so a second try is safe from it.
+const selectedTabId = await selectedTabRow.getAttribute("data-item-id");
+const readMemoryTooltip = async () => {
+  await app.evaluate((_electron, { modulePath, tabId }) => process.mainModule.require(modulePath).setPageMemory({ [tabId]: 640 }), { modulePath: path.join(appDir, "dist", "node", "main", "browserCore.js"), tabId: selectedTabId });
+  await sidebar.waitForTimeout(300);
+  await sidebar.mouse.move(selectedRowBox.x + 40, selectedRowBox.y + selectedRowBox.height / 2);
+  await sidebar.mouse.move(selectedRowBox.x + 42, selectedRowBox.y + selectedRowBox.height / 2);
+  await overlay.waitForSelector(".tab-tooltip-memory", { timeout: 4000 }).catch(() => undefined);
+  const text = await overlay.$eval(".tab-tooltip-memory", (line) => line.textContent).catch(() => null);
+  const bounds = await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows().find((candidate) => candidate.webContents.getURL().endsWith("/renderer/index.html"));
+    const overlayView = window?.contentView.children.find((child) => child.webContents?.getURL().endsWith("/overlay/overlay.html"));
+    return overlayView === undefined ? null : overlayView.getBounds();
+  });
+  return { text: text, bounds: bounds };
+};
+let memoryTooltip = await readMemoryTooltip();
+if (memoryTooltip.text !== "Memory: 640 MB") {
+  await sidebar.mouse.move(60, 20);
+  await sidebar.waitForTimeout(300);
+  memoryTooltip = await readMemoryTooltip();
+}
+check("an awake tab's tooltip shows its page's memory, the box one line taller", memoryTooltip.text === "Memory: 640 MB" && memoryTooltip.bounds?.height === 59, `${memoryTooltip.text} ${JSON.stringify(memoryTooltip.bounds)}`);
+await sidebar.mouse.move(60, 20);
+await sidebar.waitForTimeout(300);
 
 // A press while the tooltip shows: the tooltip fades at once, but its view stays in the window until the button comes
 // up (taking a view out mid-press may stop a real tab drag from starting).

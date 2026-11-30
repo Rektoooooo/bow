@@ -165,7 +165,7 @@ export type BrowserAction =
   | { type: "setAdBlock"; isOn: boolean }
   | { type: "setAdBlockForSite"; site: string; isOn: boolean }
   | { type: "setAppIcon"; variantId: string }
-  | { type: "showTabTooltip"; title: string; showsRenameHint: boolean; frame: { x: number; y: number; width: number; height: number } }
+  | { type: "showTabTooltip"; title: string; showsRenameHint: boolean; memoryText: string; frame: { x: number; y: number; width: number; height: number } }
   | { type: "hideTabTooltip" }
   | { type: "showFolderList"; folderId: ItemId; anchor: { x: number; y: number; width: number; height: number } }
   | { type: "hideFolderList" }

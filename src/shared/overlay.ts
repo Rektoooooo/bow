@@ -73,8 +73,11 @@ export type OverlayPanel =
   | { kind: "switcher"; tabs: SwitcherTab[]; index: number }
   /** Arc's list of a closed folder's tabs, beside the sidebar (the frame is the list itself, window coordinates). */
   | { kind: "folderList"; frame: OverlayRect; folderTitle: string; entries: FolderListEntry[] }
-  /** Arc's tab tooltip; the frame (window coordinates) is the box itself, sized by the sidebar. */
-  | { kind: "tabTooltip"; frame: OverlayRect; title: string; showsRenameHint: boolean }
+  /**
+   * Arc's tab tooltip; the frame (window coordinates) is the box itself, sized by the sidebar. memoryText: what an
+   * awake page uses ("Memory: 640 MB"), or "".
+   */
+  | { kind: "tabTooltip"; frame: OverlayRect; title: string; showsRenameHint: boolean; memoryText: string }
   /** Help › Keyboard Shortcuts, read from the app menu (main/shortcutSheet.ts). */
   | { kind: "shortcuts"; groups: ShortcutGroup[] };
 

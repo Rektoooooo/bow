@@ -43,6 +43,7 @@ import {
   getShownTabIds,
   getSleepingTabIds,
   getTabIdsShownElsewhere,
+  getTabViews,
   layoutShownTabViews,
   requestTabsMoveToWindow,
   setEditorOpen,
@@ -274,8 +275,38 @@ export function getLibraryWidth(windowId: WindowId = currentState.focusedWindowI
 /** Today tabs that archive soon, with the minutes left (main.ts measures every minute). */
 let archivingSoon: Record<ItemId, number> = {};
 
+/** Each awake page's memory in megabytes (main.ts measures every minute), for the tabs' tooltips. */
+let pageMemoryMegabytes: Record<ItemId, number> = {};
+
 /** The sidebar's notice with one button (sidebarNotice.ts), or null. */
 let sidebarNotice: { message: string; buttonLabel: string } | null = null;
+
+/**
+ * Sets what each awake page uses; the sidebar hears about a change with the next runtime push.
+ */
+export function setPageMemory(megabytesByTab: Record<ItemId, number>): void {
+  if (JSON.stringify(megabytesByTab) === JSON.stringify(pageMemoryMegabytes)) {
+    return;
+  }
+  pageMemoryMegabytes = megabytesByTab;
+  scheduleRuntimePush();
+}
+
+/**
+ * The measured pages that are still awake: a page put to sleep since the last measuring (by the timer, Sleep Tab or
+ * the Task Manager) loses its figure at once instead of keeping it on its faded tab until the next minute. One woken
+ * again within that minute shows its figure from before it slept until the next measuring.
+ */
+function collectAwakePageMemory(): Record<ItemId, number> {
+  const awakeTabViews = getTabViews();
+  const awakeMemory: Record<ItemId, number> = {};
+  for (const [tabId, megabytes] of Object.entries(pageMemoryMegabytes)) {
+    if (awakeTabViews.has(tabId)) {
+      awakeMemory[tabId] = megabytes;
+    }
+  }
+  return awakeMemory;
+}
 
 /**
  * Sets which Today tabs archive soon; the sidebar hears about a change with the next runtime push.
@@ -715,6 +746,7 @@ export function collectRuntimeState(windowId: WindowId = currentState.focusedWin
     updateReadyVersion: updateReadyVersion,
     sleepingTabIds: getSleepingTabIds(),
     archivingSoon: archivingSoon,
+    pageMemoryMegabytes: collectAwakePageMemory(),
     notice: sidebarNotice,
   };
 }

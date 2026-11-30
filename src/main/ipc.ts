@@ -478,7 +478,7 @@ const ACTION_FIELDS: Record<BrowserAction["type"], Record<string, FieldCheck>> =
   resetAllShortcuts: {},
   setAdBlockForSite: { site: isSite, isOn: isBoolean },
   setAppIcon: { variantId: isAppIconVariant },
-  showTabTooltip: { title: isText, showsRenameHint: isBoolean, frame: isAnchor },
+  showTabTooltip: { title: isText, showsRenameHint: isBoolean, memoryText: isText, frame: isAnchor },
   hideTabTooltip: {},
   showFolderList: { folderId: isText, anchor: isAnchor },
   hideFolderList: {},

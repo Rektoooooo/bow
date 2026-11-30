@@ -24,6 +24,9 @@ export function renderTabTooltip(host: HTMLElement, panel: TooltipPanel): void {
   const box = createElement("div", "panel tab-tooltip");
   box.setAttribute("role", "tooltip");
   box.append(createElement("span", "tab-tooltip-title", panel.title));
+  if (panel.memoryText !== "") {
+    box.append(createElement("span", "tab-tooltip-memory", panel.memoryText));
+  }
   if (panel.showsRenameHint) {
     box.append(createElement("span", "tab-tooltip-hint", TAB_TOOLTIP_RENAME_HINT));
   }

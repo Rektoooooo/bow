@@ -14,6 +14,7 @@
  */
 import type { ExtensionLine, HistoryLine, LibraryBoost, LibraryData, LibrarySection, LibrarySpace, LibrarySpaceItem, MediaCommand, MediaLine, SyncStatusData, TaskLine } from "../shared/overlay";
 import { computeFramePalette } from "../shared/themePalette.js";
+import { formatMemory } from "../shared/memoryText.js";
 import { ARCHIVE_THRESHOLD_OPTIONS, DAY_MS, GLOBAL_SHORTCUT_CHOICES, HOUR_MS, MINUTE_MS, TAB_SLEEP_OPTIONS } from "../shared/settings.js";
 import { APP_ICON_VARIANTS, buildAppIconSvg } from "../shared/appIconDrawing.js";
 import { isSearchEngineId, SEARCH_ENGINE_IDS, SEARCH_ENGINES } from "../shared/searchEngines.js";
@@ -63,8 +64,6 @@ const SECTIONS: { id: LibrarySection; label: string; icon: IconName }[] = [
   { id: "shortcuts", label: "Shortcuts", icon: "keyboard" },
   { id: "settings", label: "Settings", icon: "gear" },
 ];
-
-const MEGABYTES_PER_GIGABYTE = 1024;
 
 /**
  * What an empty section shows: its own icon from the rail, a short title and one sentence on how things get there,
@@ -656,16 +655,6 @@ function renderExtensionsSection(body: HTMLElement, data: LibraryData): void {
 }
 
 /**
- * Memory for people: "640 MB", "1.4 GB".
- */
-function formatMemory(megabytes: number): string {
-  if (megabytes < MEGABYTES_PER_GIGABYTE) {
-    return `${megabytes} MB`;
-  }
-  return `${(megabytes / MEGABYTES_PER_GIGABYTE).toFixed(1)} GB`;
-}
-
-/**
  * One awake page: its icon, name and site (and the tabs it shares a process with), its memory and processor use, and
  * Sleep. Clicking the line switches to the tab.
  */
@@ -923,12 +912,12 @@ function renderSettingsSection(body: HTMLElement, data: LibraryData): void {
     ),
     createSettingRow(
       "Sleep unused tabs after",
-      "A page you have not used for this long closes to free memory and wakes where you left it when you go back; its tab fades meanwhile. Pages on screen, playing sound or in a call stay awake, and so do the sites below.",
+      "A page you have not used for this long closes to free memory and wakes where you left it when you go back; its tab fades meanwhile. Unless this is Never, a page using 1 GB or more sleeps after 5 minutes. Pages on screen, playing sound or in a call stay awake, and so do the sites below.",
       createTabSleepSelect(data),
     ),
     createSettingRow(
       "Keep Favorites awake",
-      "Favorites are usually apps like mail and chat: kept awake, their unread counts keep coming. Pinned tabs sleep like others.",
+      "Off: Favorites sleep like other tabs and wake where they were. On: they stay awake, so a mail or chat app's unread counts keep coming.",
       createSwitch(data.areFavoritesKeptAwake, "Keep Favorites awake", (isOn) => dispatch({ type: "setFavoritesKeptAwake", isOn: isOn })),
     ),
     createSettingRow(

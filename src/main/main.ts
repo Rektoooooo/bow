@@ -45,6 +45,7 @@ import {
   saveStateNow,
   scheduleRuntimePush,
   setArchivingSoon,
+  setPageMemory,
   setTabViewEvents,
   syncViews,
 } from "./browserCore";
@@ -102,6 +103,9 @@ import { getStateFilePath } from "./store";
 import { closeTabByUser, openLinkInNewTab } from "./tabActions";
 import { getShownTabIds, getTabViews, refreshShownSnapshots, sleepTabView } from "./tabViews";
 import { findTabsToSleep } from "./tabSleep";
+import { findHeavyTabIds, measureAwakePages } from "./tabSleepController";
+import { offerHeavyPageNotice } from "./heavyPageNotice";
+import { KILOBYTES_PER_MEGABYTE } from "../shared/memoryText";
 import { SNAPSHOT_REFRESH_MS } from "./tabSnapshots";
 import { listCaptures, loadCaptures, readCaptureAsDataUrl } from "./captures";
 import { initializeEaselsStore, readEasel, writeEasel } from "./easelsStore";
@@ -249,12 +253,14 @@ function updateArchivingSoon(inUseTabIds: ItemId[], now: number): void {
 }
 
 /**
- * Puts pages left alone for longer than "Sleep unused tabs after" to sleep (tabSleep.ts), freeing their memory.
- * The sidebar hears about it with the next runtime push (a sleeping tab has no page facts).
+ * Puts pages left alone for longer than "Sleep unused tabs after" (heavy pages: HEAVY_TAB_SLEEP_AFTER_MS) to sleep
+ * (tabSleep.ts), freeing their memory. The sidebar hears about it with the next runtime push (a sleeping tab has no
+ * page facts).
  */
-function sleepIdleTabs(inUseTabIds: ItemId[], now: number): void {
+function sleepIdleTabs(inUseTabIds: ItemId[], pageKilobytes: Map<ItemId, number>, now: number): void {
   const awakeTabIds = Array.from(getTabViews().keys());
-  const tabIdsToSleep = findTabsToSleep(getState(), awakeTabIds, inUseTabIds, now);
+  const heavyTabIds = findHeavyTabIds(pageKilobytes);
+  const tabIdsToSleep = findTabsToSleep(getState(), awakeTabIds, inUseTabIds, now, heavyTabIds);
   let sleptCount = 0;
   for (const tabId of tabIdsToSleep) {
     if (sleepTabView(tabId)) {
@@ -266,6 +272,17 @@ function sleepIdleTabs(inUseTabIds: ItemId[], now: number): void {
   }
   console.log(`${sleptCount} page(s) went to sleep.`);
   scheduleRuntimePush();
+}
+
+/**
+ * Hands each awake page's memory to the sidebar, in whole megabytes, for the tabs' tooltips.
+ */
+function showPageMemory(pageKilobytes: Map<ItemId, number>): void {
+  const megabytesByTab: Record<ItemId, number> = {};
+  for (const [tabId, kilobytes] of pageKilobytes) {
+    megabytesByTab[tabId] = Math.round(kilobytes / KILOBYTES_PER_MEGABYTE);
+  }
+  setPageMemory(megabytesByTab);
 }
 
 /**
@@ -291,7 +308,10 @@ function startAutoArchiveTimers(): void {
     refreshTabsInUse()
       .then((inUseTabIds) => {
         const now = Date.now();
-        sleepIdleTabs(inUseTabIds, now);
+        const pageKilobytes = measureAwakePages();
+        sleepIdleTabs(inUseTabIds, pageKilobytes, now);
+        showPageMemory(pageKilobytes);
+        offerHeavyPageNotice(pageKilobytes, inUseTabIds);
         updateArchivingSoon(inUseTabIds, now);
       })
       .catch(logTimerError);

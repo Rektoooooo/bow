@@ -1357,7 +1357,8 @@ body.dark .tab-tooltip {
 }
 
 .tab-tooltip-title,
-.tab-tooltip-hint {
+.tab-tooltip-hint,
+.tab-tooltip-memory {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1368,7 +1369,9 @@ body.dark .tab-tooltip {
   font: 600 13.5px/16px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
 
-.tab-tooltip-hint {
+/* The memory line (an awake page's, as the Task Manager shows it) reads like the rename hint. */
+.tab-tooltip-hint,
+.tab-tooltip-memory {
   color: rgba(0, 0, 0, 0.5);
   font: 400 12.5px/15px -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
 }
@@ -1377,7 +1380,8 @@ body.dark .tab-tooltip-title {
   color: rgba(255, 255, 255, 0.75);
 }
 
-body.dark .tab-tooltip-hint {
+body.dark .tab-tooltip-hint,
+body.dark .tab-tooltip-memory {
   color: rgba(255, 255, 255, 0.42);
 }
 

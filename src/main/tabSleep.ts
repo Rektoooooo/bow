@@ -8,19 +8,21 @@
  * Data source:
  *   The state (each tab's lastActiveAt, which auto-archive refreshes every minute while a tab is in use; the
  *   Favorites; the sites kept awake; the "Sleep unused tabs after" and "Keep Favorites awake" settings), the tabs
- *   that have a page now, and the ones in use (on screen, playing sound, in picture-in-picture, or using the camera,
- *   microphone or a screen share; activity.ts).
+ *   that have a page now, the ones in use (on screen, playing sound, in picture-in-picture, or using the camera,
+ *   microphone or a screen share; activity.ts) and the heavy ones (tabSleepController.findHeavyTabIds).
  *
  * Data flow:
- *   main.ts every minute → findTabsToSleep(state, awakeTabIds, inUseTabIds, now) → tabViews.sleepTabView(tabId)
+ *   main.ts every minute → findTabsToSleep(state, awakeTabIds, inUseTabIds, now, heavyTabIds) → tabViews.sleepTabView
  *   Sleep Other Tabs → findTabsAllowedToSleep(state, awakeTabIds, inUseTabIds) → tabViews.sleepTabView(tabId)
+ *   heavyPageNotice.ts every minute → findTabsThatNeverSleep(state, awakeTabIds, inUseTabIds) → heavyPages.ts
  *
- * Rules: pure. Favorites stay awake unless the user turns that off (they are usually apps such as mail and chat,
- * whose unread counts should keep coming, our choice); pinned tabs sleep like Today tabs (Arc's choice too); a site
- * on the Keep Awake list never sleeps by itself.
+ * Rules: pure. Favorites sleep like other tabs unless the user keeps them awake ("Keep Favorites awake", for mail and
+ * chat apps whose unread counts should keep coming; off by default since 2026-11-30, the user's choice); pinned tabs
+ * sleep like Today tabs (Arc's choice too); a site on the Keep Awake list never sleeps by itself; a heavy page sleeps
+ * after HEAVY_TAB_SLEEP_AFTER_MS.
  */
 import { getSiteKey } from "../shared/siteKey";
-import { DEFAULT_TAB_SLEEP_AFTER_MS } from "../shared/settings";
+import { DEFAULT_TAB_SLEEP_AFTER_MS, HEAVY_TAB_SLEEP_AFTER_MS } from "../shared/settings";
 import type { BrowserSettings, BrowserState, ItemId } from "../shared/types";
 
 /**
@@ -34,10 +36,10 @@ export function readTabSleepAfter(settings: BrowserSettings): number | null {
 }
 
 /**
- * Whether Favorites stay awake ("Keep Favorites awake" in Library › Settings, on unless turned off).
+ * Whether Favorites stay awake ("Keep Favorites awake" in Library › Settings, off unless turned on).
  */
 export function areFavoritesKeptAwake(settings: BrowserSettings): boolean {
-  return settings.areFavoritesKeptAwake !== false;
+  return settings.areFavoritesKeptAwake === true;
 }
 
 /**
@@ -66,17 +68,39 @@ export function findTabsAllowedToSleep(state: BrowserState, awakeTabIds: ItemId[
 }
 
 /**
- * The awake pages that may sleep now: allowed to (findTabsAllowedToSleep) and unused for longer than the setting.
+ * The awake pages the timer never puts to sleep: in use, on the Keep Awake list, Favorites while they stay awake, or
+ * every page when the setting is "Never". A heavy one of these gets the offer to reload (heavyPages.ts), since it
+ * would otherwise keep growing.
+ * Example: a chat site on the Keep Awake list, in the background → it is one of them
  */
-export function findTabsToSleep(state: BrowserState, awakeTabIds: ItemId[], inUseTabIds: ItemId[], now: number): ItemId[] {
+export function findTabsThatNeverSleep(state: BrowserState, awakeTabIds: ItemId[], inUseTabIds: ItemId[]): ItemId[] {
+  if (readTabSleepAfter(state.settings) === null) {
+    return awakeTabIds;
+  }
+  const allowedTabIds = new Set(findTabsAllowedToSleep(state, awakeTabIds, inUseTabIds));
+  return awakeTabIds.filter((tabId) => !allowedTabIds.has(tabId));
+}
+
+/**
+ * The awake pages that may sleep now: allowed to (findTabsAllowedToSleep) and unused for longer than the setting, or
+ * than HEAVY_TAB_SLEEP_AFTER_MS for a heavy page. "Never" keeps heavy pages awake too.
+ * Example: a 2 GB page unused for 6 minutes, setting 30 minutes → it sleeps; a light one → it stays awake.
+ */
+export function findTabsToSleep(state: BrowserState, awakeTabIds: ItemId[], inUseTabIds: ItemId[], now: number, heavyTabIds: ItemId[]): ItemId[] {
   const sleepAfterMs = readTabSleepAfter(state.settings);
   if (sleepAfterMs === null) {
     return [];
   }
+  const heavyTabSet = new Set(heavyTabIds);
+  const heavySleepAfterMs = Math.min(sleepAfterMs, HEAVY_TAB_SLEEP_AFTER_MS);
   const allowedTabIds = findTabsAllowedToSleep(state, awakeTabIds, inUseTabIds);
   return allowedTabIds.filter((tabId) => {
     const item = state.items[tabId];
-    return item !== undefined && item.kind === "tab" && now - item.lastActiveAt >= sleepAfterMs;
+    if (item === undefined || item.kind !== "tab") {
+      return false;
+    }
+    const tabSleepAfterMs = heavyTabSet.has(tabId) ? heavySleepAfterMs : sleepAfterMs;
+    return now - item.lastActiveAt >= tabSleepAfterMs;
   });
 }
 

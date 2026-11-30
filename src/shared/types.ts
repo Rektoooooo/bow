@@ -310,7 +310,10 @@ export interface BrowserSettings {
    * means on.
    */
   areSnapshotsOn?: boolean;
-  /** Favorites never go to sleep by themselves (main/tabSleep.ts). Optional: missing means on. */
+  /**
+   * Favorites never go to sleep by themselves (main/tabSleep.ts). Optional: missing means off since 2026-11-30 (the
+   * user's choice: they sleep like other tabs); it meant on before.
+   */
   areFavoritesKeptAwake?: boolean;
   /**
    * The folder downloads are saved in (an absolute path on this Mac), or missing for the Mac's Downloads folder.
@@ -580,6 +583,11 @@ export interface RuntimeState {
   sleepingTabIds: ItemId[];
   /** Today tabs that archive soon, with the minutes left (autoArchive.ts findTabsArchivingSoon): their rows say so. */
   archivingSoon: Record<ItemId, number>;
+  /**
+   * The memory of each awake page that has a process of its own, in megabytes, measured every minute (main.ts,
+   * tabSleepController.measureAwakePages): a tab's tooltip shows it.
+   */
+  pageMemoryMegabytes: Record<ItemId, number>;
   /**
    * A short offer at the bottom of the sidebar with one button ("Cleared 4 tabs · Undo"; main/sidebarNotice.ts), or
    * null.

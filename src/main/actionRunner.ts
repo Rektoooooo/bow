@@ -683,7 +683,7 @@ export function runAction(action: BrowserAction): void {
     case "revealSyncFolder":
       return revealSyncFolder();
     case "showTabTooltip":
-      return showTabTooltip(action.title, action.showsRenameHint, action.frame);
+      return showTabTooltip(action.title, action.showsRenameHint, action.memoryText, action.frame);
     case "hideTabTooltip":
       return hideTabTooltip();
     case "showFolderList":
