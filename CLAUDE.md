@@ -61,6 +61,9 @@ npm run e2e          # build + drive the real app: check-app, check-overlay, che
                      # check-pinch-zoom (a trackpad pinch zooms a tab's page up to 3×, also after it moves to
                      # another site; the sidebar never zooms),
                      # check-passwords-windows (Bow Passwords in Little Windows, Peek and sign-in popups)
+tools/e2e-remote.sh m1 start [check-<area>]  # the same on the older Mac over SSH (see The Macs), detached in tmux, so
+                     # the MacBook stays free; status (each check's line so far), pull (log + screenshots →
+                     # e2e/output/remote), stop. Sends only what git tracks; ssh to it runs outside the agent sandbox
 node e2e/window-shot.mjs --open  # after npm run package: Bow on the sample profile, for the README's hand-taken
                                  # screenshots (docs/screenshot-*.png); without --open: the views → e2e/output/readme-shots
 node e2e/arc-compare.mjs   # side-by-side crops with the user's Arc screenshots (reference/, local only) → e2e/output
@@ -308,6 +311,9 @@ The owner must be able to explain every line to a reviewer:
   - Before a push: one full `npm run e2e` for the whole batch of commits, not one per commit.
   - A change to the main process, the saved state, IPC, permissions/security or multiple windows: full suite
     before its push, always.
+  Run the e2e on the older Mac, not the MacBook (the user's choice, 2026-11-30): `tools/e2e-remote.sh m1 start
+  check-<area>` or `tools/e2e-remote.sh m1 start` for the full suite, then `status`. If it is unreachable or swapping
+  hard, tell the user and wait instead of running it here. `npm test`, `check-package` and releases stay on the MacBook.
   Before each push, check that no personal data (the user's Arc bookmarks, names, `reference/` screenshots) is staged.
 - Still ask before other outward-facing steps (publishing releases, installing new tools).
 
@@ -347,6 +353,11 @@ Two Macs. Check which one you are on: the clone's folder and `whoami`.
   - **The other account** (where milestone 1 was built): Homebrew belongs to the Arc account, so `brew install`
     fails. Tools live in `~/.local` (Node 24.22.1 first on PATH, JDK 21, Ghidra 12.1.4, REA).
   - 16 GB RAM and swap is often full. Check `sysctl vm.swapusage` before heavy work like a Ghidra import.
+  - Since 2026-11-30 it is also the always-on build Mac for the MacBook: `ssh m1` (the Arc account, over Tailscale)
+    and `tools/e2e-remote.sh m1 start` run the e2e there in `~/remote-work/bow` (the full suite passed there in 12
+    minutes, Electron's windows open from SSH). The owner's rules for it are in `~/.claude/m1-server.md` on the
+    MacBook: write only under `~/remote-work`, never touch its `main` tmux session or Claude Desktop, never reboot or
+    sleep it, check `uptime` and swap before a run. While it swaps hard it drops off Tailscale; wait instead.
 - Screenshots: `e2e/window-shot.mjs` composites window captures, so it works without Screen Recording permission.
 - `reference/` (git-ignored) holds the user's Arc screenshots. They show personal bookmarks: never commit them.
 
