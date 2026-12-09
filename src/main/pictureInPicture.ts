@@ -505,7 +505,10 @@ function createWindow(bounds: Rectangle, aspectRatio: number): BaseWindow {
     backgroundColor: "#000000",
   });
   window.setAlwaysOnTop(true, "floating");
-  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // skipTransformProcessType: without it Electron makes the whole app a background one (app.dock.hide) so the window
+  // can float over full-screen apps. Bow then loses its Dock dot and menu bar, and macOS brings the next app forward
+  // (the user's recording, 2026-12-09). A panel window floats over them anyway.
+  window.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true });
   window.setAspectRatio(aspectRatio);
   return window;
 }

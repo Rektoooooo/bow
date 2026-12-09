@@ -1401,6 +1401,13 @@ const readVideo = () =>
   });
 state = await getState();
 const videoTabId = state.selectedTabIdBySpace[state.activeSpaceId];
+// Opening the window must leave Bow a regular app. Electron's setVisibleOnAllWorkspaces turns the whole app into a
+// background one unless told not to: no Dock dot, no menu bar, and macOS brings the next app forward (the user's
+// recording, 2026-12-09). e2e runs Bow as a background app, so it is a regular one again while the window opens.
+const isRegularApp = () => app.evaluate(({ app: electronApp }) => electronApp.dock.isVisible());
+await app.evaluate(({ app: electronApp }) => electronApp.setActivationPolicy("regular"));
+await sidebar.waitForTimeout(1000);
+const wasRegularBeforeWindow = await isRegularApp();
 await dispatch({ type: "selectTab", tabId: tabBeforeVideo });
 let pipControls = await findPage("/pip/pip.html", 8000).catch(() => null);
 await sidebar.waitForTimeout(400);
@@ -1409,6 +1416,11 @@ let videoFacts = await readVideo();
 // Visible too: the rule hiding the rest of the page must not hide the video (the test tone has no picture to see).
 const isVideoAlone = videoFacts.isFixed && videoFacts.isVisible && videoFacts.fills && videoFacts.header === "hidden" && !videoFacts.isPaused;
 check("leaving a tab whose video plays moves its page into our floating picture-in-picture window, the video alone filling it", pipControls !== null && pipFacts?.urls[0] === videoUrl && pipFacts.urls[1]?.endsWith("/pip/pip.html") === true && pipFacts.isOnTop && !pipFacts.isFocusable && isVideoAlone, JSON.stringify({ pipFacts, videoFacts }));
+// macOS changes an app's kind a moment after it is asked to.
+await sidebar.waitForTimeout(1000);
+const isRegularWithWindow = await isRegularApp();
+await app.evaluate(({ app: electronApp }) => electronApp.setActivationPolicy("accessory"));
+check("and Bow stays a regular app while it is open: its Dock dot and menu bar stay, the app in front stays in front", wasRegularBeforeWindow && isRegularWithWindow, JSON.stringify({ wasRegularBeforeWindow, isRegularWithWindow }));
 await pipControls?.click(".pip-play").catch(() => undefined);
 await sidebar.waitForTimeout(400);
 const isPausedByButton = (await readVideo()).isPaused;
