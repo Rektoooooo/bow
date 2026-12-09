@@ -267,3 +267,8 @@ Rules learned while working on this repo, so the same mistake is not made twice.
   session shows neither the playlist nor the licence request, and its errors only travel as worker messages
   (2026-11-28: "no licence request" was wrong; the licence server had answered 403). Wrap `window.Worker` in the page
   and log messages that mention an error, or auto-attach to worker targets, before concluding what a player did.
+- Electron's `setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })` on macOS calls `app.dock.hide()` for the
+  whole app unless `skipTransformProcessType: true` is passed: Bow lost its Dock dot and menu bar and macOS brought the
+  next app forward each time picture-in-picture opened (the user's recording, 2026-12-09). e2e could not see it because
+  background mode already makes Bow an accessory app; check-overlay now switches to "regular" around the window. Read
+  an Electron call's macOS notes in `electron.d.ts` for app-wide side effects before using it on one window.
