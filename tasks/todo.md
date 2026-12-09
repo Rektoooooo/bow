@@ -546,6 +546,12 @@ Stock Electron answered a page's request for "com.widevine.alpha" with NotSuppor
       flat. Heavy pages (1 GB or more, own process) sleep after 5 minutes, Favorites sleep unless kept awake, tooltips
       show a page's memory, a page that never sleeps and holds 2 GB or more gets a reload offer. Sharing Bow's own
       pages' processes was measured at 30 to 40 MB saved and skipped (the owner's choice)
+- [x] v0.2.5 (2026-12-09, from the MacBook): picture-in-picture keeps Bow a regular app (PR #11). Electron's
+      setVisibleOnAllWorkspaces(visibleOnFullScreen) hid the whole app from the Dock: no Dock dot or menu bar, and the
+      next app came forward when a playing tab was left. The owner tried the fixed build before the release. The e2e
+      now runs on the older Mac (tools/e2e-remote.sh m1), where the full suite passed
+- [ ] Check by hand once: the picture-in-picture window still floats over another app's full-screen window (a panel
+      should; e2e cannot see it)
 - [ ] Watch: in the memory branch's first full suite (2026-11-30) check-windows timed out relaunching Bow and
       check-live-folders lost its page ("Target page closed"); both passed alone and in the next two full runs, no
       crash reports. If either comes back, look at what the relaunch waits for
