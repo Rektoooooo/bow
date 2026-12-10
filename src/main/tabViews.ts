@@ -29,6 +29,7 @@
  * state, and the next createTabView() for that tab restores it, scroll position and form values included.
  */
 import { watchResponsiveness } from "./unresponsivePages";
+import { askBeforeLeaving } from "./beforeUnload";
 import { isBackgroundTestRun } from "./backgroundTesting";
 import { WebContentsView } from "electron";
 import * as path from "node:path";
@@ -399,7 +400,7 @@ function isRecordableTabUrl(url: string): boolean {
 }
 
 /**
- * Listens to a tab's page: navigation, titles, icons, loading, sound, links, right-clicks and crashes.
+ * Listens to a tab's page: navigation, titles, icons, loading, sound, links, right-clicks, crashes and unsaved changes.
  */
 function watchTabView(tabId: ItemId, view: WebContentsView, events: TabViewEvents): void {
   const contents = view.webContents;
@@ -417,6 +418,16 @@ function watchTabView(tabId: ItemId, view: WebContentsView, events: TabViewEvent
     contents.loadFile(CRASH_PAGE_PATH, { query: { url: crashedUrl, reason: details.reason } }).catch(ignoreLoadFailure);
   });
   watchResponsiveness(tabId, contents);
+  askBeforeLeaving(contents);
+  // For a link, the page asks to stay before will-navigate comes, so the "Leave?" sheet (beforeUnload.ts, its listener
+  // was added first and has been answered by now) sits between the click and will-navigate. Leave is the user's own
+  // answer: without counting it, a Leave given after more than USER_NAVIGATION_WINDOW_MS made a pinned tab's link load
+  // in the pinned tab instead of a Peek.
+  contents.on("will-prevent-unload", (event) => {
+    if (event.defaultPrevented) {
+      lastUserInputAt.set(tabId, Date.now());
+    }
+  });
   contents.on("input-event", (_event, input) => {
     if (input.type === "mouseDown" || input.type === "keyDown") {
       lastUserInputAt.set(tabId, Date.now());

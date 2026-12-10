@@ -58,6 +58,9 @@ npm run e2e          # build + drive the real app: check-app, check-overlay, che
                      # check-certificates (a self-signed site gets the warning page and card; HTTPS-only falls back),
                      # check-load-errors (a page that fails to load says why instead of staying white; Try Again,
                      # Back and Reload around it; a failed frame leaves its page alone),
+                     # check-before-unload (a page with unsaved changes asks Leave / Stay on its window for ⌘R, the
+                     # heavy page's Reload, ⌘L, links and Back, in tabs, Peek, Little Windows and popups; a pinned
+                     # tab's link still opens a Peek after a slow Leave; closing, sleeping and quitting never ask),
                      # check-pinch-zoom (a trackpad pinch zooms a tab's page up to 3×, also after it moves to
                      # another site; the sidebar never zooms),
                      # check-passwords-windows (Bow Passwords in Little Windows, Peek and sign-in popups)
@@ -187,7 +190,13 @@ Playwright's `dragAndDrop` and `click` on links that open a Peek hang in Electro
   (a dev server that is down, a LAN device macOS's Local Network privacy keeps Bow from) shows why: `loadErrorPage.ts`
   writes `loadErrors.ts`'s page into Chromium's own error document, never a page of ours, so Reload, Try Again and
   Back act on the real address (Electron has no error pages; it used to be white). `unresponsivePages.ts`: a native
-  Wait / Close Page sheet for a hung tab.
+  Wait / Close Page sheet for a hung tab. `beforeUnload.ts`: a page whose `beforeunload` asks to stay (unsaved
+  changes) gets a native Leave / Stay sheet on the window that holds it (tab, Peek, Little Window, popup); without it
+  Electron cancelled ⌘R, typed addresses, links and Back silently. Electron reads the answer before the event returns,
+  so this one sheet is `showMessageBoxSync` (e2e runs stub it). A Leave counts as the user's input (`tabViews.ts`), so
+  a pinned tab's link still opens a Peek. Bow's own closing (tab, Peek, Little Window, sleep, quit) uses
+  `webContents.close()`, which never runs `beforeunload`; while quitting, a popup's page is let go without a sheet
+  too (a Stay would leave Bow half quit).
 - **Render from state.** `src/renderer/sidebar.ts` redraws the sidebar and toolbar on every state; redraws wait while
   a drag is in progress.
 - **Constants** live in `src/shared/settings.ts` with a comment on where each value comes from (measured from Arc,
